@@ -223,9 +223,10 @@ class Regressions(WorkstationContracts, unittest.TestCase):
             (['node', 'python'], ['codex', 'browser'], {'codex', 'chrome'}),
             (['node', 'python'], ['codex'], {'codex'}),
             ([], ['graphify'], {'graphify'}),
+            ([], ['desktop'], {'desktop'}),
             (['node', 'python', 'go', 'bun', 'php'],
-             ['codex', 'docker', 'vscode', 'browser', 'graphify'],
-             {'codex', 'docker', 'vscode', 'chrome', 'graphify'}),
+             ['codex', 'docker', 'vscode', 'browser', 'graphify', 'desktop'],
+             {'codex', 'docker', 'vscode', 'chrome', 'graphify', 'desktop'}),
         ]
         for languages, components, optional_tags in cases:
             with self.subTest(languages=languages, components=components):
@@ -235,6 +236,7 @@ class Regressions(WorkstationContracts, unittest.TestCase):
                 self.assertEqual(set(tags), core_tags | optional_tags)
                 self.assertEqual(len(tags), len(set(tags)))
                 self.assertEqual(settings['agent_tools_browser_enabled'], 'browser' in components)
+                self.assertEqual(settings['workstation_desktop_enabled'], 'desktop' in components)
                 self.assertNotIn('components', settings)
         for overrides in [
             {'languages': ['unknown']}, {'languages': 'python'}, {'components': ['unknown']},

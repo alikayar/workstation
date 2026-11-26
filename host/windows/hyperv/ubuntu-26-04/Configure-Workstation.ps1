@@ -35,6 +35,10 @@ function Read-WorkstationConfiguration([switch]$Enable) {
         if($languages.Count){Write-Host 'Selected languages include native dependency build tools (C/C++, make, pkg-config); system Python is part of the base.'}
         $components=@(Read-WorkstationSelection 'Development tools' @('codex','docker','vscode') @('VM Codex with full filesystem access, config/AGENTS/rules replacement and draw.io; includes Node/Python','Docker Engine/service and root-equivalent docker group membership','Remote VS Code server settings; no host installation') -All:$all)
         $components+=@(Read-WorkstationSelection 'Helper tools' @('browser','graphify') @('Chrome and AppArmor policy; enables DevTools when Codex is selected','Repository indexing with its own pinned Python runtime') -All:$all)
+        do {
+            $answer=([string](Read-Host 'Install the Ubuntu desktop (Cinnamon, xrdp and ChatGPT Desktop)? [Y/n]')).Trim()
+        } while($answer -notin @('','y','yes','n','no'))
+        if($answer -notin @('n','no')){$components+='desktop'}
         $required=@()
         if('codex' -in $components){$required+=@('node','python')}
         $added=@($required | Where-Object {$_ -notin $languages} | Select-Object -Unique)

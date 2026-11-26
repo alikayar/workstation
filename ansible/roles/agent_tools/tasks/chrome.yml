@@ -65,6 +65,30 @@
       not agent_tools_browser_chrome_ready.stat.exists or
       not agent_tools_browser_chrome_binary.stat.exists
 
+- name: Make Chrome directories accessible to the development user
+  become: true
+  when: not ansible_check_mode or agent_tools_browser_chrome_binary.stat.exists
+  block:
+    # Unzip uses the process umask for directories without a ZIP entry.
+    - name: Find the extracted Chrome subdirectories
+      ansible.builtin.find:
+        paths: "{{ agent_tools_browser_chrome_dir }}/chrome-linux64"
+        file_type: directory
+        recurse: true
+        hidden: true
+      register: agent_tools_browser_chrome_subdirectories
+
+    - name: Set permissions on Chrome directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop: >-
+        {{ [agent_tools_browser_chrome_dir ~ '/chrome-linux64'] +
+           (agent_tools_browser_chrome_subdirectories.files | map(attribute='path') | list) }}
+
 - name: Mark successful Chrome extraction
   become: true
   ansible.builtin.copy:

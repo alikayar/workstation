@@ -79,27 +79,27 @@ Add-Case 'Declined provisioning asks no identity questions' {
 }
 Add-Case 'Enter selects all tools and accepts the displayed scope' {
     param($directory)
-    Set-Answers @('', '', 'Fixture User', 'fixture@example.invalid')
+    Set-Answers @('', '', '', 'Fixture User', 'fixture@example.invalid')
     $result = Read-WorkstationConfiguration
     Assert-True $result.Enabled
     Assert-Equal @($result.Languages | Sort-Object) @('bun','go','node','php','python')
-    Assert-Equal @($result.Components | Sort-Object) @('browser','codex','docker','graphify','vscode')
+    Assert-Equal @($result.Components | Sort-Object) @('browser','codex','desktop','docker','graphify','vscode')
     Assert-Equal $result.GitName 'Fixture User'
     Assert-Equal $result.GitEmail 'fixture@example.invalid'
     Assert-Equal $Answers.Count 0
 }
 Add-Case 'Declining the displayed scope skips provisioning and identity questions' {
     param($directory)
-    Set-Answers @('', 'n')
+    Set-Answers @('', '', 'n')
     $result = Read-WorkstationConfiguration
     Assert-True (-not $result.Enabled)
     Assert-Equal $result.GitName ''
     Assert-Equal $result.GitEmail ''
     Assert-Equal $Answers.Count 0
 }
-Add-Case 'Selected Codex and browser disclose required runtimes before consent' {
+Add-Case 'Custom Codex and browser scope includes required runtimes and can omit the desktop' {
     param($directory)
-    Set-Answers @('custom', 'none', 'codex', 'browser', 'y', 'Fixture User', 'fixture@example.invalid')
+    Set-Answers @('custom', 'none', 'codex', 'browser', 'n', 'y', 'Fixture User', 'fixture@example.invalid')
     $result = Read-WorkstationConfiguration
     Assert-True $result.Enabled
     Assert-Equal @($result.Languages | Sort-Object) @('node','python')
@@ -109,11 +109,11 @@ Add-Case 'Selected Codex and browser disclose required runtimes before consent' 
 }
 Add-Case 'Explicitly enabled provisioning defaults to all in each domain' {
     param($directory)
-    Set-Answers @('', '', '', 'y', 'Fixture User', 'fixture@example.invalid')
+    Set-Answers @('', '', '', '', 'y', 'Fixture User', 'fixture@example.invalid')
     $result = Read-WorkstationConfiguration -Enable
     Assert-True $result.Enabled
     Assert-Equal @($result.Languages | Sort-Object) @('bun','go','node','php','python')
-    Assert-Equal @($result.Components | Sort-Object) @('browser','codex','docker','graphify','vscode')
+    Assert-Equal @($result.Components | Sort-Object) @('browser','codex','desktop','docker','graphify','vscode')
     Assert-Equal $Answers.Count 0
 }
 Add-Case 'Host JSONC parser preserves URLs, dates, arrays and quoted comment tokens' {

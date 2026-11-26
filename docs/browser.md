@@ -4,7 +4,7 @@ Workstation provides Chrome for Testing and Chrome DevTools MCP as its single ag
 
 ## Installation and configuration
 
-The `agent_tools` role installs Chrome for Testing 157.0.8103.38 on x86_64, with its version/SHA256 in the role defaults and download URL in the Chrome task. Runtime libraries and the versioned Chrome directory under `/opt/workstation` are root-owned. The verified archive cache is retained. An extraction-completion marker is written only after success; an interrupted extraction is retried. No repositories are indexed, checks executed or browsers started by provisioning.
+The `agent_tools` role installs Chrome for Testing 157.0.8103.38 on x86_64, with its version/SHA256 in the role defaults and download URL in the Chrome task. Runtime libraries and the versioned Chrome directory under `/opt/workstation` are root-owned. The role sets the extracted directory modes to `0755` on each apply so the development user can access the browser. The verified archive cache is retained. An extraction-completion marker is written only after success; an interrupted extraction is retried. No repositories are indexed, checks executed or browsers started by provisioning.
 
 From the Workstation checkout inside Ubuntu, apply only when provisioning is authorized:
 

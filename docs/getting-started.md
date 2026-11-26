@@ -37,7 +37,7 @@ nano ansible/host_vars/localhost.yml
 
 ## Choose the installation scope
 
-Direct Ansible and the Windows menu share the same role sources but select scope differently. Direct Ansible is noninteractive apart from sudo and defaults to all five languages; setting a runtime list does not disable Docker, Codex or other roles. An untagged apply includes all default-enabled roles below. Tags select components, while each optional component's enable flag still applies. The Windows `wvm` menu defaults to `all` for languages, development tools and helper tools and requires final scope confirmation. See [Ubuntu Server clones](hyperv.md#ubuntu-server-2604-clones) for the full menu. Neither path automatically removes old software or migrates legacy state.
+Direct Ansible and the Windows menu select scope through the same roles. Direct Ansible is noninteractive apart from sudo and defaults to all five languages. An untagged apply includes all default-enabled roles below, and optional roles still honor their enable flags when selected by tag. The desktop role defaults to disabled in direct Ansible. The Windows `wvm` menu defaults to `all` for languages, development tools and helper tools, then asks separately for the desktop with `[Y/n]` before final scope confirmation. See [Ubuntu Server clones](hyperv.md#ubuntu-server-2604-clones) for the full menu. Both paths leave previously installed software in place when a component is omitted.
 
 For example, merge these non-secret overrides into ignored `ansible/host_vars/localhost.yml`, preserving your Git identity:
 
@@ -63,11 +63,12 @@ This example narrows languages, skips managed Chrome/MCP activation and avoids a
 | Containers | `docker` | Requires systemd; service and optional Docker-group access |
 | Browser | `chrome` plus `codex_config` on a prepared install | x86_64 Chrome/libraries/policy and matching MCP configuration |
 | Indexer | `graphify` with its enabled flag | Existing mise/uv; its own pinned Python |
+| Ubuntu desktop | `desktop` with `workstation_desktop_enabled: true` | Cinnamon/X11, loopback xrdp and ChatGPT Desktop for x86_64 Ubuntu 24.04 and 26.04 |
 | Server baseline | `security`; enabled by default | Key-only SSH/UFW and other access changes; [prepare access first](security.md#ubuntu-server-baseline) |
 
 The base role runs first and accompanies full installer tags; it supplies build-essential/pkg-config when any language is selected, including Node/Python without PHP. Its system Python is a provisioning prerequisite, not an additional mise language choice. The Windows scope summary discloses these dependencies.
 
-The `agent_tools` tag selects its enabled helper-tool tasks together. A narrow configuration-only tag assumes its destination directories and tools already exist. Use the full relevant role for a first installation. These tags do not start application services, index a repository, sign in to Codex or execute application tests; Docker and the server baseline do start their managed system services.
+The `agent_tools` tag selects its enabled helper-tool tasks together. A narrow configuration-only tag assumes its destination directories and tools already exist. Use the full relevant role for a first installation. Docker, the server baseline and the desktop role start their managed system services. Workstation provisioning leaves repository indexing, Codex sign-in and application tests to the user.
 
 ## Apply the workstation configuration
 
@@ -97,6 +98,24 @@ After Docker adds the user to its group, start a new terminal or run:
 ```bash
 newgrp docker
 ```
+
+## Add an Ubuntu desktop
+
+For a new Hyper-V VM, accept the desktop step in the [Windows setup menu](hyperv.md#ubuntu-server-2604-clones). For an existing VM, run the Workstation playbook from its checkout inside Ubuntu as the same development user. Include the `chrome` tag to provision or repair the managed browser for desktop sign-in links.
+
+```bash
+ansible-playbook ansible/site.yml --tags chrome,desktop --ask-become-pass -e workstation_desktop_enabled=true
+```
+
+To include the desktop in normal untagged Workstation applies, set `workstation_desktop_enabled: true` in `ansible/host_vars/localhost.yml`. Keep the existing Git identity and other host variables when reapplying the full playbook. The role starts xrdp with a loopback listener, adds a Cinnamon X11 session for users without a `~/.xsession`, and installs the official ChatGPT Desktop preview if the package is absent. On Ubuntu 26.04, the role prepares the xrdp session socket directories on each apply and before the session manager starts. Rerun the same apply after an interrupted installation. Use the supported APT update procedure for an installed desktop app. [ChatGPT Desktop for Linux](https://learn.chatgpt.com/docs/linux/linux-app)
+
+From the host, open an SSH tunnel to the VM with its configured alias. For example, on the Windows Hyper-V host use:
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:13389:127.0.0.1:3389 work-agent
+```
+
+Keep the tunnel open and point the RDP client on the same computer to `127.0.0.1:13389`. On Windows, run `mstsc /v:127.0.0.1:13389`. On a Mac, open the tunnel with the Mac's working SSH alias for the VM. In the xrdp login window, select **Xorg** and sign in with the VM user's password. Open **ChatGPT** from the Cinnamon menu to sign in. When the VM user can run Workstation Chrome and has no default browser, Cinnamon uses it for sign-in links. Insightful can be installed with the organization's Linux package in this X11 session. [Insightful Linux setup](https://help.insightful.io/en/articles/5306667-linux-installation-guide-beta)
 
 ## Recognize completion
 

@@ -1,0 +1,177 @@
+---
+- name: Require a supported Ubuntu desktop platform
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] == 'x86_64'
+      - ansible_facts['distribution_version'] in ['24.04', '26.04']
+      - ansible_facts['service_mgr'] == 'systemd'
+    fail_msg: The desktop role requires Ubuntu 24.04 or 26.04 LTS on x86_64 with systemd.
+
+- name: Install Cinnamon X11 and xrdp without starting the default listener
+  become: true
+  ansible.builtin.apt:
+    name:
+      - cinnamon
+      - cinnamon-session
+      - dbus-x11
+      - libfuse2t64
+      - libgl1-mesa-dri
+      - ssl-cert
+      - xauth
+      - xdg-utils
+      - xorgxrdp
+      - xrdp
+    state: present
+    install_recommends: false
+    policy_rc_d: 101
+
+- name: Set Cinnamon as the default X11 session for the development user
+  ansible.builtin.copy:
+    src: xsession
+    dest: "{{ workstation_home }}/.xsession"
+    mode: '0700'
+    force: false
+
+- name: Find the managed Workstation browser
+  ansible.builtin.stat:
+    path: "{{ agent_tools_browser_chrome_dir }}/chrome-linux64/chrome"
+    get_checksum: false
+  register: desktop_workstation_chrome
+
+- name: Register the existing Workstation browser for desktop sign-in links
+  become: true
+  when: desktop_workstation_chrome.stat.executable | default(false)
+  block:
+    - name: Create the directory for local desktop launchers
+      ansible.builtin.file:
+        path: /usr/local/share/applications
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install the Workstation browser launcher
+      ansible.builtin.copy:
+        dest: /usr/local/share/applications/workstation-chrome.desktop
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          [Desktop Entry]
+          Name=Chrome for Testing
+          Type=Application
+          Exec={{ agent_tools_browser_chrome_dir }}/chrome-linux64/chrome %U
+          Terminal=false
+          Categories=Network;WebBrowser;
+          MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+
+- name: Read whether the xrdp configuration is installed
+  ansible.builtin.stat:
+    path: /etc/xrdp/xrdp.ini
+    get_checksum: false
+  register: desktop_xrdp_config
+
+- name: Enable RDP over the local SSH tunnel endpoint
+  become: true
+  when: not ansible_check_mode or desktop_xrdp_config.stat.exists
+  vars:
+    desktop_xrdp_port_pattern: '(?m)(^\[Globals\][^\n]*\n(?:(?!^[ \t]*\[)[^\n]*\n)*?^[ \t]*port[ \t]*=)[^\n]*'
+    desktop_xrdp_listen_address: 'tcp://127.0.0.1:3389'
+  block:
+    - name: Bind xrdp to loopback
+      ansible.builtin.replace:
+        path: /etc/xrdp/xrdp.ini
+        regexp: "{{ desktop_xrdp_port_pattern }}"
+        replace: '\g<1>{{ desktop_xrdp_listen_address }}'
+        backup: true
+      notify: Restart workstation RDP
+
+    - name: Read back the xrdp configuration before enabling the service
+      ansible.builtin.slurp:
+        src: /etc/xrdp/xrdp.ini
+      register: desktop_xrdp_ini
+      when: not ansible_check_mode
+
+    - name: Require the loopback listener before enabling xrdp
+      ansible.builtin.assert:
+        that:
+          - (desktop_xrdp_ini.content | b64decode | regex_search(desktop_xrdp_port_pattern) | default('', true)).endswith('=' ~ desktop_xrdp_listen_address)
+        fail_msg: Could not configure the xrdp loopback listener.
+      when: not ansible_check_mode
+
+    - name: Add xrdp to the packaged TLS certificate group
+      ansible.builtin.user:
+        name: xrdp
+        groups: ssl-cert
+        append: true
+      notify: Restart workstation RDP
+
+    - name: Prepare xrdp session sockets on Ubuntu 26.04
+      when: ansible_facts['distribution_version'] == '26.04'
+      block:
+        - name: Create the xrdp session manager drop-in directory
+          ansible.builtin.file:
+            path: /etc/systemd/system/xrdp-sesman.service.d
+            state: directory
+            owner: root
+            group: root
+            mode: '0755'
+
+        - name: Install the xrdp socket setup drop-in
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/xrdp-sesman.service.d/10-workstation-socket-setup.conf
+            owner: root
+            group: root
+            mode: '0644'
+            content: |
+              [Service]
+              ExecStartPre=/bin/sh /usr/share/xrdp/socksetup
+
+        - name: Apply the socket setup to the current boot
+          ansible.builtin.command: /bin/sh /usr/share/xrdp/socksetup
+          # Reconcile runtime directories even when a previous apply already wrote the drop-in.
+          changed_when: false
+          when: not ansible_check_mode
+
+    - name: Start and enable the configured RDP listener
+      ansible.builtin.systemd_service:
+        name: xrdp
+        daemon_reload: "{{ ansible_facts['distribution_version'] == '26.04' }}"
+        enabled: true
+        state: started
+
+- name: Apply RDP changes before fetching ChatGPT Desktop
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the installed desktop packages
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Install the official ChatGPT Desktop preview
+  become: true
+  when:
+    - not ansible_check_mode
+    - "'chatgpt' not in ansible_facts.packages"
+  block:
+    - name: Create a private ChatGPT Desktop download directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: workstation-chatgpt-
+      register: desktop_chatgpt_download
+
+    - name: Fetch the official Ubuntu amd64 package
+      ansible.builtin.get_url:
+        url: "{{ desktop_chatgpt_package_url }}"
+        dest: "{{ desktop_chatgpt_download.path }}/chatgpt_amd64.deb"
+        mode: '0644'
+
+    - name: Install ChatGPT Desktop and its APT dependencies
+      ansible.builtin.apt:
+        deb: "{{ desktop_chatgpt_download.path }}/chatgpt_amd64.deb"
+        state: present
+  always:
+    - name: Remove the temporary ChatGPT Desktop download directory
+      ansible.builtin.file:
+        path: "{{ desktop_chatgpt_download.path }}"
+        state: absent
+      when: desktop_chatgpt_download.path is defined

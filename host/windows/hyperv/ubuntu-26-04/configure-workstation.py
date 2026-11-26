@@ -53,6 +53,7 @@ def read_configuration(encoded_settings):
         "codex": ["codex"], "docker": ["docker"], "vscode": ["vscode"],
         "browser": ["chrome"],
         "graphify": ["graphify"],
+        "desktop": ["desktop"],
     }
     if (not isinstance(components, list)
             or any(not isinstance(item, str) or item not in optional_tags for item in components)):
@@ -72,6 +73,7 @@ def read_configuration(encoded_settings):
         tags.extend(optional_tags[component])
     settings["workstation_languages"] = languages
     settings["agent_tools_browser_enabled"] = "browser" in components
+    settings["workstation_desktop_enabled"] = "desktop" in components
     return settings, list(dict.fromkeys(tags))
 
 

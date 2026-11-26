@@ -1,0 +1,3 @@
+---
+workstation_desktop_enabled: false
+desktop_chatgpt_package_url: https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb

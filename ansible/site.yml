@@ -11,7 +11,7 @@
 
   roles:
     - role: base
-      tags: [base, shell, zsh, codex, mise, runtimes, php, cli, cli_tools, docker, containers, agent_tools, graphify, chrome]
+      tags: [base, shell, zsh, codex, mise, runtimes, php, cli, cli_tools, docker, containers, agent_tools, graphify, chrome, desktop]
     - role: security
       when: workstation_security_enabled | bool
       tags: [security]
@@ -34,3 +34,6 @@
       tags: [docker, containers]
     - role: agent_tools
       tags: [agent_tools]
+    - role: desktop
+      when: workstation_desktop_enabled | bool
+      tags: [desktop]
