@@ -139,7 +139,7 @@ try{
                 $secrets=Join-Path $root 'setup-secrets';if(-not(Test-Path -LiteralPath $secrets)){New-Item -ItemType Directory -Path $secrets|Out-Null}
                 foreach($path in @($clientKey,(Join-Path $secrets 'host-ed25519'))){if(-not(Test-Path -LiteralPath $path)){New-UbuntuKey $path};if(-not(Test-Path -LiteralPath ($path+'.pub'))){throw 'Incomplete clone key retained.'}}
                 Assert-WVMUbuntuClientSSHAccess $clientKey $record.OwnerSID
-                Assert-WVMUbuntuClientSSHAccess ($clientKey+'.pub') $record.OwnerSID
+                Assert-WVMUbuntuClientSSHAccess ($clientKey+'.pub') $record.OwnerSID -AllowOtherRead
                 $seed=Join-Path $secrets 'seed.iso'
                 if(Test-Path -LiteralPath $seed){throw 'Unrecorded clone seed retained; inspect before retrying.'}
                 $hostKey=Join-Path $secrets 'host-ed25519';$record.HostPublicKey=[IO.File]::ReadAllText($hostKey+'.pub').Trim()

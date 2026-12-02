@@ -20,7 +20,7 @@ function Assert-WVMUbuntuClientSSHAccess([string]$Path, [string]$OwnerSID, [swit
 
     $otherRights = 0
     if ($AllowOtherRead) {
-        # The profile's .ssh directory can allow reads, but other users cannot replace its children.
+        # Win32 OpenSSH maps public-key read access to FILE_GENERIC_READ | FILE_EXECUTE.
         $otherRights = [int][Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
             [int][Security.AccessControl.FileSystemRights]::Synchronize
     }
@@ -49,7 +49,7 @@ function Initialize-WVMUbuntuClientSSH([object]$Record) {
         Assert-UbuntuPath $path
         if (Test-Path -LiteralPath $path) {
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Expected a regular Ubuntu SSH file: $path" }
-            Assert-WVMUbuntuClientSSHAccess $path $Record.OwnerSID
+            Assert-WVMUbuntuClientSSHAccess $path $Record.OwnerSID -AllowOtherRead:($name -ceq 'ssh-ed25519.pub')
         }
     }
 
@@ -59,14 +59,15 @@ function Initialize-WVMUbuntuClientSSH([object]$Record) {
         $new = Join-Path $directory $name
         Assert-UbuntuPath $old
         if (-not (Test-Path -LiteralPath $old)) { continue }
-        Assert-WVMUbuntuClientSSHAccess $old $Record.OwnerSID
+        $isPublicKey = $name -ceq 'ssh-ed25519.pub'
+        Assert-WVMUbuntuClientSSHAccess $old $Record.OwnerSID -AllowOtherRead:$isPublicKey
         if (-not (Test-Path -LiteralPath $new)) {
             $partial = $new + '.partial'
             Assert-UbuntuPath $partial
             if (Test-Path -LiteralPath $partial -PathType Leaf) { Remove-Item -LiteralPath $partial }
             try {
                 [IO.File]::Copy($old, $partial)
-                Assert-WVMUbuntuClientSSHAccess $partial $Record.OwnerSID
+                Assert-WVMUbuntuClientSSHAccess $partial $Record.OwnerSID -AllowOtherRead:$isPublicKey
                 [IO.File]::Move($partial, $new)
             } finally {
                 if (Test-Path -LiteralPath $partial -PathType Leaf) { Remove-Item -LiteralPath $partial }
