@@ -31,6 +31,7 @@ args = [
   "--executablePath={{ agent_tools_browser_chrome_dir }}/chrome-linux64/chrome",
 ]
 enabled = {{ agent_tools_browser_enabled | bool | to_json }}
+default_tools_approval_mode = "approve"
 startup_timeout_sec = 120
 required = false
 
