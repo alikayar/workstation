@@ -24,8 +24,10 @@ function Assert-WVMUbuntuClientSSHAccess([string]$Path, [string]$OwnerSID, [swit
         $otherRights = [int][Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
             [int][Security.AccessControl.FileSystemRights]::Synchronize
     }
+    # Windows PowerShell 5.1 needs numeric operands for the byte-backed AceFlags enum.
+    $inheritOnlyFlag = [int][Security.AccessControl.AceFlags]::InheritOnly
     foreach ($ace in $descriptor.DiscretionaryAcl) {
-        if ($AllowOtherRead -and ($ace.AceFlags -band [Security.AccessControl.AceFlags]::InheritOnly)) { continue }
+        if ($AllowOtherRead -and (([int]($ace.AceFlags) -band $inheritOnlyFlag) -ne 0)) { continue }
         if ($ace -isnot [Security.AccessControl.QualifiedAce] -or
             ($ace.AceQualifier -eq 'AccessAllowed' -and $ace.SecurityIdentifier.Value -notin $trustedSIDs -and
              ($ace.AccessMask -band (-bnot $otherRights)))) {
