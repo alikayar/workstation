@@ -84,7 +84,7 @@ function New-WorkstationBundle([string]$Path) {
     }finally{$archive.Dispose()}
 }
 
-function Invoke-UbuntuWorkstation([object]$Record) {
+function Invoke-UbuntuWorkstation([object]$Record, [string]$IdentityFile, [string]$KnownHostsFile) {
     if(-not $Record.Workstation.Enabled -or $Record.Workstation.State -eq 'Complete'){return}
     $directory=Join-Path $Record.Root 'workstation'
     Assert-PackerPath $directory
@@ -112,8 +112,7 @@ function Invoke-UbuntuWorkstation([object]$Record) {
     }finally{$archive.Dispose()}
     $ssh=Join-Path ([Environment]::SystemDirectory) 'OpenSSH\ssh.exe'
     $scp=Join-Path ([Environment]::SystemDirectory) 'OpenSSH\scp.exe'
-    $known=Join-Path $Record.Root 'known_hosts'
-    $options=@('-F','NUL','-i',(Join-Path $Record.Root 'ssh-ed25519'),'-o','BatchMode=yes','-o','IdentityAgent=none','-o','IdentitiesOnly=yes','-o','ForwardAgent=no','-o','ClearAllForwardings=yes','-o','PermitLocalCommand=no','-o','StrictHostKeyChecking=yes','-o',('HostKeyAlias=workstation-ubuntu-'+$Record.Token),'-o',('UserKnownHostsFile="'+$known.Replace('\','/')+'"'),'-o','GlobalKnownHostsFile=NUL','-o','ConnectTimeout=15')
+    $options=@('-F','NUL','-i',$IdentityFile,'-o','BatchMode=yes','-o','IdentityAgent=none','-o','IdentitiesOnly=yes','-o','ForwardAgent=no','-o','ClearAllForwardings=yes','-o','PermitLocalCommand=no','-o','StrictHostKeyChecking=yes','-o',('HostKeyAlias=workstation-ubuntu-'+$Record.Token),'-o',('UserKnownHostsFile="'+$KnownHostsFile.Replace('\','/')+'"'),'-o','GlobalKnownHostsFile=NUL','-o','ConnectTimeout=15')
     $target=$Record.UserName+'@'+$Record.Address
     $remote='.local/state/workstation-bootstrap/'+$Record.Token+'/configure'
     $verify='test "$(cat /etc/workstation-bootstrap-id)" = ''{0}'' && umask 077 && mkdir -p ''{1}''' -f $Record.Token,$remote

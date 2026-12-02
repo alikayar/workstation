@@ -247,7 +247,9 @@ try{
     }
     if($plan.Metadata -and $plan.Metadata.Guest -eq 'Ubuntu' -and $plan.Metadata.OwnerSID -ceq $plan.OwnerSID){
         . (Join-Path $PSScriptRoot '..\ubuntu-26-04\Ubuntu-Setup.ps1')
+        . (Join-Path $PSScriptRoot '..\ubuntu-26-04\Ubuntu-ClientSSH.ps1')
         Remove-UbuntuSSHConfig $plan.Metadata
+        Remove-WVMUbuntuClientSSH $plan.Metadata
     }
     Remove-Item -LiteralPath $journalPath -Force -Confirm:$false
     Write-Host "Deleted $VMName, its exclusive disks and VM files. Shared installation media retained."

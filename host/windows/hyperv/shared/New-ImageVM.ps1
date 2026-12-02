@@ -35,6 +35,7 @@ if($feature.State -ne 'Enabled'){
 Import-Module Hyper-V
 . (Join-Path $PSScriptRoot 'Clone-VM.ps1')
 . (Join-Path $PSScriptRoot 'VM-Resources.ps1')
+. (Join-Path $PSScriptRoot '..\ubuntu-26-04\Ubuntu-ClientSSH.ps1')
 . (Join-Path $PSScriptRoot '..\ubuntu-26-04\Configure-Workstation.ps1')
 if ($ConfigureWorkstation -and $Guest -ne 'Ubuntu') { throw 'Workstation configuration is supported only for Ubuntu.' }
 function Read-CloneValue([string]$Label,[object]$Default,[scriptblock]$Validate){
@@ -118,6 +119,11 @@ try{
         $record=[pscustomobject]@{Schema=1;Backend='Image';Guest=$Guest;OwnerSID=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;Name=$VMName;Root=$root;Token=[guid]::NewGuid().ToString('N');VMId='';DiskPath=(Join-Path $root 'machines\os.vhdx');Phase='Preparing';Setup='Pending';UserName=$UserName;CPUs=$CPUs;MemoryGB=$MemoryGB;DiskGB=$DiskGB;SwitchName=$SwitchName;Nested=[bool]$NestedVirtualization;ImageID=$image.ID;ImageRoot=$spec.ImageRoot;ImageDiskGB=$image.DiskGB;SourceDiskSha256=$image.DiskSha256;DiskCopied=$false;DiskIdentityReset=$false;PreparedDiskSha256='';HardwareReady=$false;Seeded=$false;Workstation=$workstation;ClonePayloadHashes=(Get-WVMCloneHashes $Guest);IsoPath='';Address='';HostPublicKey='';SeedSha256=''}
         Save-WVMRecord $record
     }
+    if($Guest -eq 'Ubuntu'){
+        $clientDirectory=Initialize-WVMUbuntuClientSSH $record
+        $clientKey=Join-Path $clientDirectory 'ssh-ed25519'
+        $clientKnownHosts=Join-Path $clientDirectory 'known_hosts'
+    }
     $payload=Set-WVMClonePayload $record
     if($Guest -eq 'Windows'){. (Join-Path $payload 'Windows-Unattend.ps1');. (Join-Path $payload 'Windows-Image.ps1')}
     else{. (Join-Path $payload 'Ubuntu-Clone.ps1')}
@@ -131,11 +137,13 @@ try{
             if($Guest -eq 'Windows'){$credential=Read-WindowsVMCredential $UserName;Set-WVMWindowsCloneSeed $record $credential}
             else{
                 $secrets=Join-Path $root 'setup-secrets';if(-not(Test-Path -LiteralPath $secrets)){New-Item -ItemType Directory -Path $secrets|Out-Null}
-                foreach($path in @((Join-Path $root 'ssh-ed25519'),(Join-Path $secrets 'host-ed25519'))){if(-not(Test-Path -LiteralPath $path)){New-UbuntuKey $path};if(-not(Test-Path -LiteralPath ($path+'.pub'))){throw 'Incomplete clone key retained.'}}
+                foreach($path in @($clientKey,(Join-Path $secrets 'host-ed25519'))){if(-not(Test-Path -LiteralPath $path)){New-UbuntuKey $path};if(-not(Test-Path -LiteralPath ($path+'.pub'))){throw 'Incomplete clone key retained.'}}
+                Assert-WVMUbuntuClientSSHAccess $clientKey $record.OwnerSID
+                Assert-WVMUbuntuClientSSHAccess ($clientKey+'.pub') $record.OwnerSID
                 $seed=Join-Path $secrets 'seed.iso'
                 if(Test-Path -LiteralPath $seed){throw 'Unrecorded clone seed retained; inspect before retrying.'}
                 $hostKey=Join-Path $secrets 'host-ed25519';$record.HostPublicKey=[IO.File]::ReadAllText($hostKey+'.pub').Trim()
-                New-WVMUbuntuCloneSeed $record $secrets ([IO.File]::ReadAllText((Join-Path $root 'ssh-ed25519.pub')).Trim()) $hostKey
+                New-WVMUbuntuCloneSeed $record $secrets ([IO.File]::ReadAllText($clientKey+'.pub').Trim()) $hostKey
                 $record.SeedSha256=(Get-FileHash -LiteralPath $seed).Hash
             }
             $record.Seeded=$true;Save-WVMRecord $record
@@ -161,15 +169,14 @@ try{
     if($Guest -eq 'Windows'){
         if($record.Setup -eq 'Pending'){Wait-WindowsSetup -VMId $record.VMId -Token $record.Token -DiskPath $record.DiskPath -Credential $credential;$record.Setup='Complete';$record.Phase='Ready';Save-WVMRecord $record}
     }else{
-        $key=Join-Path $root 'ssh-ed25519';$known=Join-Path $root 'known_hosts'
         if($record.HostPublicKey -cnotmatch '^ssh-ed25519 [A-Za-z0-9+/]+={0,3}(?: [^\r\n]*)?$'){throw 'Invalid recorded clone SSH host key.'}
-        if(-not(Test-Path -LiteralPath $key) -or -not(Test-Path -LiteralPath ($key+'.pub'))){throw 'Recorded clone SSH client identity is missing; it will not be replaced.'}
-        Save-UbuntuText $known ('workstation-ubuntu-'+$record.Token+' '+$record.HostPublicKey+"`n")
-        $address=Wait-UbuntuAddress $record $key $known
-        Save-UbuntuText $known (('workstation-ubuntu-'+$record.Token+' '+$record.HostPublicKey+"`n")+($address+' '+$record.HostPublicKey+"`n"))
+        if(-not(Test-Path -LiteralPath $clientKey) -or -not(Test-Path -LiteralPath ($clientKey+'.pub'))){throw 'Recorded clone SSH client identity is missing; it will not be replaced.'}
+        Save-UbuntuText $clientKnownHosts ('workstation-ubuntu-'+$record.Token+' '+$record.HostPublicKey+"`n")
+        $address=Wait-UbuntuAddress $record $clientKey $clientKnownHosts
+        Save-UbuntuText $clientKnownHosts (('workstation-ubuntu-'+$record.Token+' '+$record.HostPublicKey+"`n")+($address+' '+$record.HostPublicKey+"`n"))
         $record.Address=$address
         if ($record.Phase -notin @('Cleanup','Complete')) {
-            & (Join-Path $PSScriptRoot '..\ubuntu-26-04\Set-GuestAccount.ps1') -Address $address -UserName $UserName -IdentityFile $key -KnownHostsFile $known -InstallationId $record.Token -FinalizerPath (Join-Path $payload 'finalize-account.sh') -WaitForCloudInit
+            & (Join-Path $PSScriptRoot '..\ubuntu-26-04\Set-GuestAccount.ps1') -Address $address -UserName $UserName -IdentityFile $clientKey -KnownHostsFile $clientKnownHosts -InstallationId $record.Token -FinalizerPath (Join-Path $payload 'finalize-account.sh') -WaitForCloudInit
             $record.Phase='Cleanup'
             Save-WVMRecord $record
         }
@@ -177,8 +184,9 @@ try{
         Get-VMDvdDrive -VM $vm|Where-Object Path -eq $seed|Set-VMDvdDrive -Path $null
         foreach($name in @('seed.iso','host-ed25519','host-ed25519.pub')){$path=Join-Path $root ('setup-secrets\'+$name);Assert-PackerPath $path;if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path}}
         $secrets=Join-Path $root 'setup-secrets';if((Test-Path -LiteralPath $secrets) -and -not @(Get-ChildItem -LiteralPath $secrets -Force).Count){Remove-Item -LiteralPath $secrets}
-        $record.Phase='Complete';$record.Setup='Complete';Save-WVMRecord $record;Set-UbuntuSSHConfig $record
-        Invoke-UbuntuWorkstation $record
+        $record.Phase='Complete';$record.Setup='Complete';Save-WVMRecord $record
+        Publish-WVMUbuntuClientSSH $record $clientDirectory
+        Invoke-UbuntuWorkstation $record $clientKey $clientKnownHosts
     }
     [pscustomobject]@{Name=$VMName;VMId=$record.VMId;Directory=$root;ImageID=$record.ImageID;State=[string](Get-VM -Id $record.VMId).State}
 }finally{if($credential){$credential.Password.Dispose()};if($locked){$mutex.ReleaseMutex()};$mutex.Dispose()}
