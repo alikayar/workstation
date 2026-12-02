@@ -41,6 +41,34 @@ if ($ConfigureWorkstation -and $Guest -ne 'Ubuntu') { throw 'Workstation configu
 function Read-CloneValue([string]$Label,[object]$Default,[scriptblock]$Validate){
     while($true){$answer=Read-Host "$Label [$Default]";if([string]::IsNullOrWhiteSpace($answer)){$answer=[string]$Default};try{return & $Validate $answer.Trim()}catch{Write-Host $_.Exception.Message -ForegroundColor Yellow}}
 }
+function Get-WVMCloneStores([string]$StoreName, [string]$ProgramDataStore) {
+    $programDataDrive = (Split-Path -Qualifier $ProgramDataStore).TrimEnd(':')
+    $volumes = Get-Volume | Where-Object { $_.DriveLetter -match '^[A-Z]$' -and $_.DriveType -eq 'Fixed' -and $_.FileSystem -in @('NTFS','ReFS') }
+    foreach ($volume in ($volumes | Sort-Object DriveLetter)) {
+        $drive = ([string]$volume.DriveLetter).ToUpperInvariant()
+        $driveRoot = $drive + ':\'
+        if (-not (Test-Path -LiteralPath $driveRoot -PathType Container)) { continue }
+        $store = if ($drive -eq $programDataDrive) { $ProgramDataStore } else { Join-Path $driveRoot "Workstation\$StoreName" }
+        [pscustomobject]@{ Drive = $drive; Root = $store; Label = $volume.FileSystemLabel; FreeBytes = $volume.SizeRemaining; SizeBytes = $volume.Size }
+    }
+}
+function Read-WVMCloneStore([object[]]$Stores, [string]$SystemDrive) {
+    if (-not $Stores.Count) { throw 'No usable local NTFS or ReFS volume with a drive letter was found. Specify -VMRoot to use an existing VM store.' }
+    $drives = @($Stores | ForEach-Object Drive)
+    $default = if ($drives -contains 'D') { 'D' } elseif ($drives -contains $SystemDrive.TrimEnd(':')) { $SystemDrive.TrimEnd(':') } else { $drives[0] }
+    $selection = $default
+    if ($Stores.Count -gt 1) {
+        foreach ($store in $Stores) {
+            Write-Host ('{0}:  {1}  ({2:N1} GiB free of {3:N1} GiB)  {4}' -f $store.Drive, $store.Label, ($store.FreeBytes / 1GB), ($store.SizeBytes / 1GB), $store.Root)
+        }
+        $selection = Read-CloneValue 'VM storage drive' ($default + ':') {
+            param($value)
+            if ($value -notmatch '^[A-Z]:?$' -or $value.TrimEnd(':') -notin $drives) { throw 'Choose one of the listed drive letters.' }
+            $value.TrimEnd(':')
+        }
+    }
+    return ($Stores | Where-Object Drive -eq $selection).Root
+}
 function Get-WVMCloneBaseImage([object]$Spec, [string]$IsoPath, [switch]$OpenConsole) {
     $image = Get-WVMBaseImage $Spec
     if (-not $image) {
@@ -56,11 +84,7 @@ $folder=if($Guest -eq 'Windows'){'windows-pro'}else{'ubuntu-26-04'}
 $namePattern=if($Guest -eq 'Windows'){'^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$'}else{'^[a-z][a-z0-9-]{0,61}[a-z0-9]$'}
 if(-not $PSBoundParameters.ContainsKey('VMName')){$VMName=Read-CloneValue 'VM name' ('workstation-'+$folder) {param($value) if($value -cnotmatch $namePattern){throw 'Use a valid guest hostname containing letters, digits or hyphens.'};$value}}
 if($VMName -cnotmatch $namePattern){throw 'Invalid guest VM name.'}
-if(-not $PSBoundParameters.ContainsKey('VMRoot')){$VMRoot=Join-Path $env:ProgramData $(if($Guest -eq 'Windows'){'Workstation\WindowsVMs'}else{'Workstation\UbuntuVMs'})}
-if($VMRoot -notmatch '^[a-zA-Z]:[\\/]'){throw 'VMRoot must be an absolute local drive path.'}
-$VMRoot=[IO.Path]::GetFullPath($VMRoot).TrimEnd('\');$root=Join-Path $VMRoot $VMName
 $recordName=if($Guest -eq 'Windows'){'windows-vm.json'}else{'ubuntu-vm.json'}
-$marker=Join-Path $root $recordName;Assert-PackerPath $marker
 if($Guest -eq 'Ubuntu'){
     if($NestedVirtualization){throw 'Nested virtualization is supported only for Windows clones.'}
     foreach($tool in @('ssh.exe','scp.exe','ssh-keygen.exe')){if(-not(Test-Path -LiteralPath (Join-Path ([Environment]::SystemDirectory) ('OpenSSH\'+$tool)))){throw 'Enable Windows OpenSSH Client before creating Ubuntu.'}}
@@ -72,8 +96,37 @@ try{
     if(-not $locked){throw 'Another operation is using this VM.'}
     $journal=Get-WVMDeletionJournalPath $VMName;Assert-PackerPath $journal
     if(Test-Path -LiteralPath $journal){throw 'Finish wvm delete recovery before creating this name again.'}
+    $vms = @(Get-VM | Where-Object Name -eq $VMName)
+    if ($vms.Count -gt 1) { throw 'VM name is ambiguous.' }
+    $vm = if ($vms.Count) { $vms[0] } else { $null }
+    $automaticStore = $false
+    if (-not $PSBoundParameters.ContainsKey('VMRoot')) {
+        if ($vm) {
+            . (Join-Path $PSScriptRoot 'WVM-Lifecycle.ps1')
+            $target = Get-WVMTarget $VMName
+            if (-not $target.Record -or $target.Guest -cne $Guest) { throw 'Existing VM name is unmanaged or belongs to a different guest type.' }
+            $VMRoot = Split-Path -Parent $target.Record.Root
+        } else {
+            $storeName = if ($Guest -eq 'Windows') { 'WindowsVMs' } else { 'UbuntuVMs' }
+            $programDataStore = Join-Path $env:ProgramData "Workstation\$storeName"
+            $stores = @(Get-WVMCloneStores $storeName $programDataStore)
+            $existingStores = @((@($programDataStore) + @($stores | ForEach-Object Root)) | Select-Object -Unique | Where-Object { Test-Path -LiteralPath (Join-Path $_ $VMName) })
+            if ($existingStores.Count -gt 1) { throw 'The VM name exists in multiple stores. Specify the original -VMRoot to resume.' }
+            if ($existingStores.Count) { $VMRoot = $existingStores[0] }
+            else {
+                $VMRoot = Read-WVMCloneStore $stores $env:SystemDrive
+                $automaticStore = $VMRoot -ine $programDataStore
+                Write-Host "VM storage: $VMRoot"
+            }
+        }
+    }
+    if ($VMRoot -notmatch '^[a-zA-Z]:[\\/]') { throw 'VMRoot must be an absolute local drive path.' }
+    $VMRoot = [IO.Path]::GetFullPath($VMRoot)
+    $root = Join-Path $VMRoot $VMName
+    $marker = Join-Path $root $recordName
+    Assert-PackerPath $marker
     Assert-PackerIdle $root
-    $vm=Get-VM|Where-Object Name -eq $VMName;$record=$null;$image=$null
+    $record=$null;$image=$null
     if(Test-Path -LiteralPath $marker){
         $record=Get-Content -LiteralPath $marker -Raw|ConvertFrom-Json
         Assert-WVMRecord $record
@@ -114,6 +167,16 @@ try{
         $spec=Get-WVMImageSpec $Guest $ImageRoot
         $image = Get-WVMCloneBaseImage $spec -IsoPath $IsoPath -OpenConsole:$OpenConsole
         if((Get-Volume -DriveLetter ([IO.Path]::GetPathRoot($root).Substring(0,1))).SizeRemaining -lt ((Get-Item -LiteralPath $image.DiskPath).Length+10GB)){throw 'Not enough disk space for a full independent image copy and working space.'}
+        if ($automaticStore) {
+            foreach ($directory in @((Split-Path -Parent $VMRoot), $VMRoot)) {
+                if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
+                    try { New-WVMPrivateDirectory $directory -ImageStore }
+                    catch { if (-not (Test-Path -LiteralPath $directory -PathType Container)) { throw } }
+                }
+                try { Assert-WVMImageACL $directory }
+                catch { throw "VM storage needs an Administrators/SYSTEM-protected directory: $directory. Use -VMRoot to select another store." }
+            }
+        }
         New-WVMPrivateDirectory $root
         New-Item -ItemType Directory -Path (Join-Path $root 'machines')|Out-Null
         $record=[pscustomobject]@{Schema=1;Backend='Image';Guest=$Guest;OwnerSID=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;Name=$VMName;Root=$root;Token=[guid]::NewGuid().ToString('N');VMId='';DiskPath=(Join-Path $root 'machines\os.vhdx');Phase='Preparing';Setup='Pending';UserName=$UserName;CPUs=$CPUs;MemoryGB=$MemoryGB;DiskGB=$DiskGB;SwitchName=$SwitchName;Nested=[bool]$NestedVirtualization;ImageID=$image.ID;ImageRoot=$spec.ImageRoot;ImageDiskGB=$image.DiskGB;SourceDiskSha256=$image.DiskSha256;DiskCopied=$false;DiskIdentityReset=$false;PreparedDiskSha256='';HardwareReady=$false;Seeded=$false;Workstation=$workstation;ClonePayloadHashes=(Get-WVMCloneHashes $Guest);IsoPath='';Address='';HostPublicKey='';SeedSha256=''}

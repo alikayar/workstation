@@ -56,6 +56,7 @@ Doctor options: -Detailed -AsObject -VMRoot -ImageRoot. No repairs or deletion.
 The installed native launcher formats objects as text; -AsObject pipelines need the checkout .ps1.
 Optional: -VMName -VMRoot -IsoPath -SwitchName -CPUs -MemoryGB -DiskGB
           -UserName -OpenConsole
+New VMs can use a local storage drive selected at the prompt. D: is preferred when available.
 Windows only: -NestedVirtualization
 Omitted settings use the selected installer's prompts/defaults or saved VM record.
 Passwords are requested by the selected installer, never command-line arguments.

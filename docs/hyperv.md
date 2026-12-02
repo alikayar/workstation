@@ -98,8 +98,10 @@ wvm image list
 
 # Automatically builds a missing base, then creates a separate instance:
 wvm create -OS windows-pro -VMName interview-win -VMRoot 'D:\VMs'
-wvm create -OS ubuntu-26-04 -VMName interview-linux -VMRoot 'D:\VMs'
+wvm create -OS ubuntu-26-04 -VMName interview-linux
 ```
+
+For new VMs, `wvm create` lists local fixed NTFS and ReFS volumes with drive letters and shows the free space on each. At **VM storage drive**, Enter selects `D:` when available, then falls back to the Windows system drive or the first listed drive. A single eligible drive is selected automatically. The VM configuration and its VHDX go under `Workstation\UbuntuVMs` or `Workstation\WindowsVMs` on the chosen drive. Choosing the `%ProgramData%` drive uses the existing `%ProgramData%\Workstation` location. Use `-VMRoot 'E:\VMs'` to set a specific directory and skip drive selection.
 
 `-ImageRoot` selects an absolute local image-store directory; the default is `%ProgramData%\Workstation\Images`. Both `wvm create -OS windows-pro` and `wvm create -OS ubuntu-26-04` use the shared `New-ImageVM.ps1` pipeline. Guest OS/version, pinned media hash, recipe and build-helper hashes determine the image ID and versioned directory. Changing that specification produces a new version; a Ready image is never overwritten. Updating only wvm routing does not change the base recipe. Reuse is per specification, not a promise to keep an old OS patch level forever; update the recipe/revision deliberately when refreshing the baseline.
 
@@ -189,7 +191,7 @@ An ISO is not an Authenticode-signed executable. The command verifies the entire
 | `%ProgramData%\Workstation\Tools` | Shared pinned Packer/tool cache |
 | `%ProgramData%\Workstation\Media` | Verified reusable installation media; shared across clones |
 | `%ProgramData%\Workstation\Images` | Protected versioned base images and `.builds` recovery state; overridable with `-ImageRoot` |
-| `%ProgramData%\Workstation\UbuntuVMs` / `WindowsVMs` | Default instance stores; overridable with `-VMRoot` |
+| `<drive>:\Workstation\UbuntuVMs` / `WindowsVMs`, or `%ProgramData%\Workstation\UbuntuVMs` / `WindowsVMs` | Instance stores chosen at creation; overridable with `-VMRoot` |
 | Each instance directory | Guest record, independent `machines\os.vhdx`, bootstrap/recovery state and, for Ubuntu, retained client identity/source bundle |
 | `%ProgramData%\Workstation\Deletions` | Protected interrupted-delete journals keyed by VM name |
 
@@ -204,6 +206,8 @@ VM IDs, ownership tokens, settings and bootstrap-source hashes are saved before 
 ### Choose a recovery path
 
 First retain the installation directory, record, original source revision and error output. Use the same Windows user and exact guest/name/store as the original operation. Do not edit a phase/token/hash to bypass a refusal.
+
+Create resumes a registered VM from its recorded directory. Before registration, it looks for the exact VM directory in mounted default stores. If you supplied a custom `-VMRoot`, repeat that path to resume before registration. Attach the original storage volume before retrying.
 
 | Observed failure | Safe next step | Stop condition |
 | --- | --- | --- |
