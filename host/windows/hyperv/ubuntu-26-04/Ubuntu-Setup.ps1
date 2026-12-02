@@ -128,6 +128,50 @@ function New-UbuntuSeed([object]$Record, [string]$Directory, [string]$PublicKey,
     Remove-Item -LiteralPath $source
 }
 
+function New-UbuntuSSHConfigBlock([string]$Name, [string]$Token, [string]$Address, [string]$UserName, [string]$Root) {
+    $clientPath = $Root.Replace('\', '/')
+    # Specific options precede existing Host * defaults; reset scope before preserving the original file.
+    return (@(
+        ('# BEGIN Workstation Ubuntu ' + $Token), ('Host ' + $Name), ('    HostName ' + $Address), ('    User ' + $UserName),
+        ('    IdentityFile "' + $clientPath + '/ssh-ed25519"'), '    IdentitiesOnly yes', '    IdentityAgent none',
+        '    ForwardAgent no', '    StrictHostKeyChecking yes', ('    HostKeyAlias workstation-ubuntu-' + $Token),
+        ('    UserKnownHostsFile "' + $clientPath + '/known_hosts"'), '    GlobalKnownHostsFile NUL',
+        '    ServerAliveInterval 30', '    ServerAliveCountMax 3', 'Host *', ('# END Workstation Ubuntu ' + $Token), ''
+    ) -join "`n")
+}
+
+function Update-UbuntuSSHConfigContent([object]$Record, [string]$Existing) {
+    $begin = '# BEGIN Workstation Ubuntu ' + $Record.Token
+    $end = '# END Workstation Ubuntu ' + $Record.Token
+    $pattern = '(?ms)^' + [regex]::Escape($begin) + '\r?\n.*?^' + [regex]::Escape($end) + '(?:\r?\n|$)'
+    $blocks = [regex]::Matches($Existing, $pattern)
+    if ($blocks.Count -gt 1 -or (($Existing.Contains($begin) -or $Existing.Contains($end)) -and $blocks.Count -ne 1)) { throw 'Managed SSH config markers are inconsistent; existing config retained.' }
+    $remainder = [regex]::Replace($Existing, $pattern, '')
+
+    # A recreated VM can reuse its old alias. Replace only an intact Workstation-generated block.
+    $previousPattern = '(?ms)^# BEGIN Workstation Ubuntu (?<token>[a-f0-9]{32})\r?\nHost ' + [regex]::Escape($Record.Name) +
+        '\r?\n    HostName (?<address>\d+\.\d+\.\d+\.\d+)\r?\n    User (?<user>[a-z][a-z0-9_]{0,30})\r?\n    IdentityFile "(?<root>[^"\r\n]+)/ssh-ed25519"\r?\n.*?^# END Workstation Ubuntu \k<token>(?:\r?\n|$)'
+    $previous = [regex]::Matches($remainder, $previousPattern)
+    if ($previous.Count -eq 1) {
+        $candidate = $previous[0]
+        $fields = $candidate.Groups
+        $expected = New-UbuntuSSHConfigBlock $Record.Name $fields['token'].Value $fields['address'].Value $fields['user'].Value $fields['root'].Value
+        if ($candidate.Value.Replace("`r`n", "`n").TrimEnd("`n") -ceq $expected.TrimEnd("`n")) {
+            $remainder = $remainder.Remove($candidate.Index, $candidate.Length)
+        }
+    }
+    foreach ($line in ($remainder -split '\r?\n')) {
+        if ($line -match '^\s*Host(?:\s*=\s*|\s+)(.+)$') {
+            foreach ($alias in (($Matches[1] -replace '\s+#.*$', '') -split '\s+')) {
+                if ([string]::Equals($alias.Trim('"'), $Record.Name, [StringComparison]::OrdinalIgnoreCase)) {
+                    throw "SSH alias '$($Record.Name)' already exists in another entry in ~/.ssh/config. Rename the conflicting entry and rerun to finish the existing VM. SSH config was preserved."
+                }
+            }
+        }
+    }
+    return (New-UbuntuSSHConfigBlock $Record.Name $Record.Token $Record.Address $Record.UserName $Record.Root) + $remainder
+}
+
 function Set-UbuntuSSHConfig([object]$Record) {
     if ($Record.Phase -cne 'Complete' -or $Record.Name -cnotmatch '^[a-z][a-z0-9-]{0,61}[a-z0-9]$' -or $Record.Token -cnotmatch '^[a-f0-9]{32}$' -or $Record.UserName -cnotmatch '^[a-z][a-z0-9_]{0,30}$' -or $Record.Address -cnotmatch '^\d+\.\d+\.\d+\.\d+$') { throw 'Only a verified, complete Ubuntu installation can publish SSH config.' }
     Assert-UbuntuPath $Record.Root
@@ -141,29 +185,7 @@ function Set-UbuntuSSHConfig([object]$Record) {
         if (-not $locked) { throw 'Another process is updating SSH config; rerun to finish.' }
         $existing = ''
         if (Test-Path -LiteralPath $path) { $existing = [IO.File]::ReadAllText($path) }
-        $begin = '# BEGIN Workstation Ubuntu ' + $Record.Token
-        $end = '# END Workstation Ubuntu ' + $Record.Token
-        $pattern = '(?ms)^' + [regex]::Escape($begin) + '\r?\n.*?^' + [regex]::Escape($end) + '(?:\r?\n|$)'
-        $blocks = [regex]::Matches($existing, $pattern)
-        if ($blocks.Count -gt 1 -or (($existing.Contains($begin) -or $existing.Contains($end)) -and $blocks.Count -ne 1)) { throw 'Managed SSH config markers are inconsistent; existing config retained.' }
-        $remainder = [regex]::Replace($existing, $pattern, '')
-        foreach ($line in ($remainder -split '\r?\n')) {
-            if ($line -match '^\s*Host\s+(.+)$') {
-                foreach ($alias in (($Matches[1] -replace '\s+#.*$', '') -split '\s+')) {
-                    if ([string]::Equals($alias.Trim('"'), $Record.Name, [StringComparison]::OrdinalIgnoreCase)) { throw 'SSH alias already exists outside this installation block; existing config retained.' }
-                }
-            }
-        }
-        $root = $Record.Root.Replace('\', '/')
-        # Specific options precede existing Host * defaults; reset scope before preserving the original file.
-        $block = @(
-            $begin, ('Host ' + $Record.Name), ('    HostName ' + $Record.Address), ('    User ' + $Record.UserName),
-            ('    IdentityFile "' + $root + '/ssh-ed25519"'), '    IdentitiesOnly yes', '    IdentityAgent none',
-            '    ForwardAgent no', '    StrictHostKeyChecking yes', ('    HostKeyAlias workstation-ubuntu-' + $Record.Token),
-            ('    UserKnownHostsFile "' + $root + '/known_hosts"'), '    GlobalKnownHostsFile NUL',
-            '    ServerAliveInterval 30', '    ServerAliveCountMax 3', 'Host *', $end
-        ) -join "`n"
-        $updated = $block + "`n" + $remainder
+        $updated = Update-UbuntuSSHConfigContent $Record $existing
         if ($updated -cne $existing) {
             if (-not (Test-Path -LiteralPath $directory)) { New-Item -ItemType Directory -Path $directory | Out-Null }
             Save-UbuntuText $path $updated
@@ -211,7 +233,8 @@ function Wait-UbuntuAddress([object]$Record, [string]$IdentityFile, [string]$Kno
             Assert-UbuntuPath $errorPath
             try {
                 $ErrorActionPreference = 'Continue'
-                $response = & $ssh @options ($Record.UserName + '@' + $address) ("test `"`$(cat /etc/workstation-bootstrap-id 2>/dev/null)`" = '$($Record.Token)' && . /etc/os-release && test `"`$ID`" = ubuntu && test `"`$VERSION_ID`" = 26.04 && printf '%s' '$($Record.Token)'") 2>$errorPath
+                $probe = "case `$(cat /etc/workstation-bootstrap-id 2>/dev/null) in '$($Record.Token)') ;; *) exit 20 ;; esac; . /etc/os-release || exit 20; case `$ID:`$VERSION_ID in ubuntu:26.04) printf '%s' '$($Record.Token)' ;; *) exit 20 ;; esac"
+                $response = & $ssh @options ($Record.UserName + '@' + $address) $probe 2>$errorPath
                 $exitCode = $LASTEXITCODE
                 $lastIssue = "SSH guest identity verification failed at $address (exit $exitCode)."
                 if (Test-Path -LiteralPath $errorPath) {

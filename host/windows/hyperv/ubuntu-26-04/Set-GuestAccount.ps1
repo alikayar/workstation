@@ -19,8 +19,11 @@ if ($KnownHostsFile) {
     $options += @('-o', ('UserKnownHostsFile="' + [IO.Path]::GetFullPath($KnownHostsFile).Replace('\', '/') + '"'))
 }
 $target = "$UserName@$Address"
+# POSIX case preserves the complete value without embedded quotes in native SSH arguments.
+$verifyGuest = "case `$(cat /etc/workstation-bootstrap-id 2>/dev/null) in '$InstallationId') ;; *) exit 20 ;; esac"
+$accountReady = "(case `$(cat /var/lib/workstation/account-ready 2>/dev/null) in '$InstallationId') test ! -e /etc/sudoers.d/90-workstation ;; *) exit 1 ;; esac)"
 # Verify guest ownership and SSH host identity before prompting or uploading.
-& $ssh @options $target "test `"`$(cat /etc/workstation-bootstrap-id)`" = '$InstallationId' || exit 20; if test `"`$(cat /var/lib/workstation/account-ready 2>/dev/null)`" = '$InstallationId' && test ! -e /etc/sudoers.d/90-workstation; then if sudo -kn true 2>/dev/null; then exit 22; else exit 0; fi; else sudo -n true || exit 21; exit 10; fi"
+& $ssh @options $target "$verifyGuest; if $accountReady; then if sudo -kn true 2>/dev/null; then exit 22; else exit 0; fi; else sudo -n true || exit 21; exit 10; fi"
 if ($LASTEXITCODE -eq 0) { return }
 if ($LASTEXITCODE -ne 10) { throw 'Guest ownership, SSH access or bootstrap sudo could not be confirmed. No account changes were attempted.' }
 if ($WaitForCloudInit) {
@@ -39,6 +42,6 @@ try {
 Write-Host "Ubuntu will now ask for the $UserName console/sudo password. SSH password login stays disabled."
 & $ssh -t @options $target "sudo -n sh $remote $UserName $InstallationId"
 if ($LASTEXITCODE -ne 0) { throw 'Account finalization did not finish. Rerun setup to resume; the VM was preserved.' }
-& $ssh @options $target "test `"`$(cat /var/lib/workstation/account-ready)`" = '$InstallationId' && test ! -e /etc/sudoers.d/90-workstation || exit 20; if sudo -kn true 2>/dev/null; then exit 22; else exit 0; fi"
+& $ssh @options $target "$verifyGuest; $accountReady || exit 20; if sudo -kn true 2>/dev/null; then exit 22; else exit 0; fi"
 if ($LASTEXITCODE -ne 0) { throw 'Account finalization could not be verified.' }
 Write-Host 'Ubuntu account ready. Use your password for sudo; root remains locked.'

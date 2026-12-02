@@ -115,7 +115,7 @@ function Invoke-UbuntuWorkstation([object]$Record, [string]$IdentityFile, [strin
     $options=@('-F','NUL','-i',$IdentityFile,'-o','BatchMode=yes','-o','IdentityAgent=none','-o','IdentitiesOnly=yes','-o','ForwardAgent=no','-o','ClearAllForwardings=yes','-o','PermitLocalCommand=no','-o','StrictHostKeyChecking=yes','-o',('HostKeyAlias=workstation-ubuntu-'+$Record.Token),'-o',('UserKnownHostsFile="'+$KnownHostsFile.Replace('\','/')+'"'),'-o','GlobalKnownHostsFile=NUL','-o','ConnectTimeout=15')
     $target=$Record.UserName+'@'+$Record.Address
     $remote='.local/state/workstation-bootstrap/'+$Record.Token+'/configure'
-    $verify='test "$(cat /etc/workstation-bootstrap-id)" = ''{0}'' && umask 077 && mkdir -p ''{1}''' -f $Record.Token,$remote
+    $verify='case $(cat /etc/workstation-bootstrap-id 2>/dev/null) in ''{0}'') umask 077 && mkdir -p ''{1}'' ;; *) exit 20 ;; esac' -f $Record.Token,$remote
     & $ssh @options $target $verify
     if($LASTEXITCODE){throw 'Guest identity could not be verified before Workstation configuration.'}
     & $scp @options $bundle ($target+':'+$remote+'/source.zip')
