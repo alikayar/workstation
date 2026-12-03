@@ -109,6 +109,8 @@ ansible-playbook ansible/site.yml --tags chrome,desktop --ask-become-pass -e wor
 
 To include the desktop in normal untagged Workstation applies, set `workstation_desktop_enabled: true` in `ansible/host_vars/localhost.yml`. Keep the existing Git identity and other host variables when reapplying the full playbook. The role starts xrdp with a loopback listener, adds a Cinnamon X11 session for users without a `~/.xsession`, and installs the official ChatGPT Desktop preview if the package is absent. On Ubuntu 26.04, the role prepares the xrdp session socket directories on each apply and before the session manager starts. Rerun the same apply after an interrupted installation. Use the supported APT update procedure for an installed desktop app. [ChatGPT Desktop for Linux](https://learn.chatgpt.com/docs/linux/linux-app)
 
+The desktop defaults use a Catppuccin Macchiato Cinnamon panel and terminal palette, the Yaru dark application theme and the CC0 *Sublime Purple Night Sky* wallpaper. The single bottom panel puts the Cinnamon menu on the left, grouped application icons in the center, and the system tray, keyboard indicator and clock on the right. Open the Cinnamon menu for Terminal, Chrome for Testing and ChatGPT favorites when their launchers are installed. Use the keyboard indicator to switch between Turkish Q and English US. The role also adopts this panel layout for existing sessions using Cinnamon's stock layout. Custom panel layouts and the settings of retained applets, including pinned applications, are preserved. Sign out of Cinnamon and sign back in after applying the role to load the new defaults. [Catppuccin palette](https://catppuccin.com/palette/) · [Wallpaper and CC0 dedication](https://commons.wikimedia.org/wiki/File:Sublime_purple_night_sky_(Unsplash).jpg)
+
 From the host, open an SSH tunnel to the VM with its configured alias. For example, on the Windows Hyper-V host use:
 
 ```sh
@@ -116,6 +118,27 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:13389:127.0.0.1:3389 work-agent
 ```
 
 Keep the tunnel open and point the RDP client on the same computer to `127.0.0.1:13389`. On Windows, run `mstsc /v:127.0.0.1:13389`. On a Mac, open the tunnel with the Mac's working SSH alias for the VM. In the xrdp login window, select **Xorg** and sign in with the VM user's password. Open **ChatGPT** from the Cinnamon menu to sign in. When the VM user can run Workstation Chrome and has no default browser, Cinnamon uses it for sign-in links. Insightful can be installed with the organization's Linux package in this X11 session. [Insightful Linux setup](https://help.insightful.io/en/articles/5306667-linux-installation-guide-beta)
+
+### Try Plasma X11 on Ubuntu 26.04
+
+Run the desktop role from inside the VM as the user who signs in to RDP. Save open work and sign out of Cinnamon before connecting again. Keep the existing SSH tunnel and select **Xorg** in xrdp.
+
+```bash
+ansible-playbook ansible/site.yml --tags desktop --ask-become-pass \
+  -e workstation_desktop_enabled=true -e workstation_desktop_session=plasma-x11
+```
+
+The first Plasma login gets a 42 px floating panel, Catppuccin Macchiato colors, Papirus Dark icons and the bundled Macchiato Alpine wallpaper. The lock screen uses the same wallpaper by default. For xrdp releases using INI keyboard maps, the desktop role fills in missing Turkish Q support. Konsole uses the user's login shell and displays a short Fastfetch summary when opened. The profile uses shorter built-in Plasma animations and turns off blur and file indexing by default. Existing Plasma user settings and saved layouts take precedence. Plasma X11 is an experimental profile for this Ubuntu release. [Kubuntu 26.04 session support](https://kubuntu.org/news/kubuntu-26-04-release-notes/) · [Reference desktop](https://github.com/exophs/plasma-catppuccin-rice#screenshots)
+
+The Plasma profile also installs the official VS Code desktop client, Catppuccin Macchiato, vscode-icons and Remote SSH. New desktop profiles get the Workstation settings, including Zsh. Existing VS Code preferences take precedence. Windows VS Code can connect to the VM through Remote SSH and use its separately managed VS Code Server.
+
+On an Ubuntu 26.04 Workstation with Docker, set `workstation_desktop_xrdp_evdev_enabled: true` to use the pinned upstream development build with evdev keycodes. This corrects AltGr being interpreted as Left Arrow in some Chromium/Electron applications. It keeps the SSH tunnel's loopback RDP endpoint at port 3389. Sign out of the old desktop before its first apply and reconnect after the listener switches. Set it back to `false` and reapply the desktop role to use Ubuntu's packaged listener. [xrdp keyboard mappings](https://github.com/neutrinolabs/xrdp/wiki/Keyboard-mappings)
+
+To return to Cinnamon, sign out and use this command over SSH before reconnecting to RDP. A normal desktop apply also selects Cinnamon by default. Set `workstation_desktop_session: plasma-x11` in `ansible/host_vars/localhost.yml` to keep selecting Plasma on future applies.
+
+```bash
+printf '%s\n' cinnamon > ~/.config/workstation/desktop-session
+```
 
 ## Recognize completion
 

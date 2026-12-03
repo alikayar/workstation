@@ -1,0 +1,32 @@
+/* Colors from Catppuccin Macchiato. https://catppuccin.com/palette/ */
+/* Cinnamon supplies the base styling for properties omitted here. */
+#panel {
+    background-color: #1e2030;
+    color: #cad3f5;
+}
+
+.applet-box,
+.panel-status-button {
+    color: #cad3f5;
+    text-shadow: none;
+}
+
+.menu {
+    background-color: #24273a;
+    border-color: #494d64;
+    color: #cad3f5;
+}
+
+.popup-menu-item:active {
+    background-color: #363a4f;
+    color: #cad3f5;
+}
+
+.grouped-window-list-item-box:checked,
+.grouped-window-list-item-box:focus,
+.grouped-window-list-item-box:active:hover {
+    background-gradient-start: #363a4f;
+    background-gradient-end: #363a4f;
+    box-shadow: inset 0 0 0 1px #c6a0f6;
+    color: #cad3f5;
+}

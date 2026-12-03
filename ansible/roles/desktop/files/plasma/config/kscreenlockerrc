@@ -1,0 +1,5 @@
+[Greeter]
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=file:///usr/local/share/workstation/plasma/data/wallpapers/workstation-macchiato-alpine/contents/images/1672x941.jpg

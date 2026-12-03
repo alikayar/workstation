@@ -1,0 +1,78 @@
+---
+- name: Configure the official VS Code APT source
+  become: true
+  block:
+    - name: Create the directory for APT signing keys
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install the scoped Microsoft signing key
+      ansible.builtin.get_url:
+        url: https://packages.microsoft.com/keys/microsoft.asc
+        checksum: sha256:2fa9c05d591a1582a9aba276272478c262e95ad00acf60eaee1644d93941e3c6
+        dest: /etc/apt/keyrings/microsoft-vscode.asc
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Register the VS Code stable repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/vscode.sources
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          Types: deb
+          URIs: https://packages.microsoft.com/repos/code
+          Suites: stable
+          Components: main
+          Architectures: amd64
+          Signed-By: /etc/apt/keyrings/microsoft-vscode.asc
+      register: vscode_desktop_apt_source
+
+    - name: Install the Microsoft VS Code desktop client
+      ansible.builtin.apt:
+        name: code
+        state: present
+        install_recommends: false
+        update_cache: true
+      when: not ansible_check_mode or not vscode_desktop_apt_source.changed
+
+- name: Read the installed desktop VS Code extensions
+  become: false
+  ansible.builtin.command:
+    argv: [/usr/bin/code, --list-extensions]
+  changed_when: false
+  register: vscode_desktop_extensions
+  when: not ansible_check_mode
+
+- name: Install missing extensions for the desktop profile
+  become: false
+  ansible.builtin.command:
+    argv: [/usr/bin/code, --install-extension, "{{ item }}"]
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - (item.split('@', 1)[0] | lower) not in (vscode_desktop_extensions.stdout_lines | map('lower') | list)
+  loop:
+    - catppuccin.catppuccin-vsc@3.19.0
+    - vscode-icons-team.vscode-icons@13.0.0
+    - ms-vscode-remote.remote-ssh@0.124.0
+    - ms-vscode-remote.remote-ssh-edit@0.87.0
+    - ms-vscode.remote-explorer@0.5.0
+
+- name: Add missing desktop VS Code preferences
+  become: false
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/bin/python3', role_path ~ '/files/merge-settings.py',
+          workstation_home ~ '/.config/Code/User/settings.json',
+          (playbook_dir | dirname) ~ '/dotfiles/vscode/desktop-settings.json']
+         + (['--check'] if ansible_check_mode else []) }}
+  check_mode: false
+  register: vscode_desktop_settings
+  changed_when: vscode_desktop_settings.stdout == 'changed'

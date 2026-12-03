@@ -1,0 +1,87 @@
+---
+- name: Discover the installed ChatGPT desktop launchers
+  ansible.builtin.command:
+    argv: [dpkg-query, -L, chatgpt]
+  register: desktop_chatgpt_files
+  changed_when: false
+  when: not ansible_check_mode or 'chatgpt' in ansible_facts.packages
+  check_mode: false
+
+- name: Install system defaults for the Workstation desktop
+  become: true
+  vars:
+    desktop_schema_directory: /usr/share/glib-2.0/schemas
+    desktop_wallpaper_directory: /usr/local/share/workstation/desktop
+    desktop_theme_directory: /usr/local/share/themes/Workstation-Macchiato/cinnamon
+    desktop_chrome_favorite: "{{ ['workstation-chrome.desktop'] if desktop_workstation_chrome.stat.executable | default(false) else [] }}"
+    desktop_chatgpt_favorites: >-
+      {{ desktop_chatgpt_files.stdout_lines | default([])
+         | select('match', '^/usr/share/applications/[^/]+[.]desktop$') | map('basename') | list }}
+  block:
+    - name: Create directories for the desktop assets
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - "{{ desktop_wallpaper_directory }}"
+        - "{{ desktop_theme_directory }}"
+
+    - name: Install the CC0 night sky wallpaper
+      ansible.builtin.copy:
+        src: appearance/sublime-purple-night-sky.jpg
+        dest: "{{ desktop_wallpaper_directory }}/sublime-purple-night-sky.jpg"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Install the Cinnamon shell theme
+      ansible.builtin.copy:
+        src: appearance/cinnamon.css
+        dest: "{{ desktop_theme_directory }}/cinnamon.css"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Set GSettings defaults while preserving user preferences
+      ansible.builtin.template:
+        src: workstation-desktop.gschema.override.j2
+        dest: "{{ desktop_schema_directory }}/99-workstation-desktop.gschema.override"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Read the override and schema cache timestamps
+      ansible.builtin.stat:
+        path: "{{ desktop_schema_directory }}/{{ item }}"
+        get_checksum: false
+        get_mime: false
+      loop:
+        - 99-workstation-desktop.gschema.override
+        - gschemas.compiled
+      register: desktop_schema_files
+      when: not ansible_check_mode
+
+    - name: Compile new or previously unapplied GSettings defaults
+      ansible.builtin.command:
+        argv: [glib-compile-schemas, "{{ desktop_schema_directory }}"]
+      changed_when: true
+      when:
+        - not ansible_check_mode
+        - >-
+          not desktop_schema_files.results[1].stat.exists or
+          desktop_schema_files.results[1].stat.mtime < desktop_schema_files.results[0].stat.mtime
+
+- name: Adopt the Workstation layout for an existing stock Cinnamon panel
+  become: false
+  ansible.builtin.command:
+    argv:
+      - dbus-run-session
+      - --
+      - /usr/bin/python3
+      - "{{ role_path }}/files/appearance/adopt-panel-defaults.py"
+  register: desktop_panel_adoption
+  changed_when: desktop_panel_adoption.stdout == 'changed'
+  when: not ansible_check_mode

@@ -1,0 +1,39 @@
+---
+- name: Find the installed xrdp keyboard configuration
+  ansible.builtin.stat:
+    path: /etc/xrdp/xrdp_keyboard.ini
+    get_checksum: false
+  register: desktop_xrdp_legacy_keyboard
+
+# The INI format is used by the packaged xrdp 0.9 and 0.10 releases.
+# On newer releases Turkish Q is shipped upstream in the TOML configuration.
+- name: Supply the Turkish Q compatibility mapping for INI-based xrdp
+  become: true
+  when: desktop_xrdp_legacy_keyboard.stat.exists
+  block:
+    - name: Check whether xrdp supplies the Turkish Q keymap
+      ansible.builtin.stat:
+        path: /etc/xrdp/km-0000041f.ini
+        get_checksum: false
+      register: desktop_xrdp_turkish_keymap
+
+    - name: Install the upstream Turkish Q keymap when it is missing
+      ansible.builtin.get_url:
+        url: https://raw.githubusercontent.com/neutrinolabs/xrdp/aceaae225536b6613795c1b4fc3477dcbea17951/instfiles/km-0000041f.ini
+        checksum: sha256:aae99067ce617e46256ec711a20b62444e61ac5586cd49720de693e8fdf024c6
+        dest: /etc/xrdp/km-0000041f.ini
+        owner: root
+        group: root
+        mode: '0644'
+      when: not desktop_xrdp_turkish_keymap.stat.exists
+
+    - name: Map the RDP Turkish Q identifier to the Xorg Turkish layout
+      ansible.builtin.replace:
+        path: /etc/xrdp/xrdp_keyboard.ini
+        regexp: '(?m)^(\[{{ item.section }}\][^\n]*\n)(?!(?:(?!^\[)[^\n]*\n)*^rdp_layout_tr[ \t]*=)'
+        replace: '\g<1>rdp_layout_tr={{ item.value }}\n'
+        backup: true
+      loop:
+        - { section: default_rdp_layouts, value: '0x0000041F' }
+        - { section: default_layouts_map, value: tr }
+        - { section: rdp_layouts_map_mac, value: tr }

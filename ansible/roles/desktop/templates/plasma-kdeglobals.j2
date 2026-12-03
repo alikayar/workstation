@@ -1,0 +1,10 @@
+{# Start with the official scheme so Qt widgets also get the palette on first login. #}
+{{ lookup('ansible.builtin.file', role_path ~ '/files/plasma/data/color-schemes/CatppuccinMacchiatoMauve.colors')
+   | replace('[KDE]', '[KDE]\nLookAndFeelPackage=org.workstation.macchiato\nAnimationDurationFactor=0.4')
+   | replace('activeBackground=36, 39, 58', 'activeBackground=75, 61, 103')
+   | replace('activeForeground=202, 211, 245', 'activeForeground=236, 228, 255')
+   | replace('[Colors:Header]\nBackgroundAlternate=24, 25, 38\nBackgroundNormal=30, 32, 48',
+             '[Colors:Header]\nBackgroundAlternate=39, 34, 57\nBackgroundNormal=49, 43, 72') }}
+
+[Icons]
+Theme=Papirus-Dark

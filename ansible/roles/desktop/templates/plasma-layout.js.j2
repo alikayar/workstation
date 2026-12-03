@@ -1,0 +1,35 @@
+// The layout is loaded by Plasma when the user has no saved desktop layout.
+const panel = new Panel();
+panel.location = "bottom";
+panel.alignment = "center";
+panel.floating = true;
+panel.lengthMode = "fit";
+panel.height = 42;
+panel.opacity = "opaque";
+
+panel.addWidget("org.kde.plasma.kickoff");
+panel.addWidget("org.kde.plasma.marginsseparator");
+const tasks = panel.addWidget("org.kde.plasma.icontasks");
+const launchers = {{ (['org.kde.konsole.desktop'] + desktop_plasma_chrome + desktop_plasma_chatgpt + ['org.kde.dolphin.desktop']) | to_json }};
+tasks.currentConfigGroup = ["General"];
+tasks.writeConfig("launchers", launchers.map(function (id) { return "applications:" + id; }));
+tasks.writeConfig("iconSpacing", 0);
+panel.addWidget("org.kde.plasma.marginsseparator");
+// The system tray already provides the keyboard layout switcher.
+panel.addWidget("org.kde.plasma.systemtray");
+
+const clock = panel.addWidget("org.kde.plasma.digitalclock");
+clock.currentConfigGroup = ["Appearance"];
+clock.writeConfig("showDate", true);
+clock.writeConfig("dateDisplayFormat", 1);
+clock.writeConfig("dateFormat", "custom");
+clock.writeConfig("customDateFormat", "dd.MM");
+clock.writeConfig("use24hFormat", 2);
+clock.writeConfig("autoFontAndSize", false);
+clock.writeConfig("fontSize", 11);
+
+for (const desktop of desktops()) {
+    desktop.wallpaperPlugin = "org.kde.image";
+    desktop.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+    desktop.writeConfig("Image", "file:///usr/local/share/workstation/plasma/data/wallpapers/workstation-macchiato-alpine/contents/images/1672x941.jpg");
+}

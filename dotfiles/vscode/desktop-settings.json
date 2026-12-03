@@ -1,0 +1,25 @@
+{
+  "workbench.colorTheme": "Catppuccin Macchiato",
+  "workbench.iconTheme": "vscode-icons",
+  "keyboard.dispatch": "keyCode",
+  "workbench.editorAssociations": {
+    "*.md": "vscode.markdown.preview.editor"
+  },
+  "workbench.browser.enableRemoteProxy": true,
+  "workbench.browser.dataStorage": "workspace",
+  "terminal.integrated.defaultProfile.linux": "zsh",
+  "terminal.integrated.profiles.linux": {
+    "bash": { "path": "/usr/bin/bash", "icon": "terminal-bash" },
+    "zsh": { "path": "/usr/bin/zsh" },
+    "tmux": { "path": "/usr/bin/tmux", "icon": "terminal-tmux" }
+  },
+  "terminal.integrated.stickyScroll.enabled": false,
+  "extensions.ignoreRecommendations": true,
+  "chat.disableAIFeatures": true,
+  "telemetry.telemetryLevel": "off",
+  "redhat.telemetry.enabled": false,
+  "vsicons.dontShowNewVersionMessage": true,
+  "scm.repositories.selectionMode": "single",
+  "js/ts.experimental.useTsgo": true,
+  "js/ts.updateImportsOnFileMove.enabled": "always"
+}

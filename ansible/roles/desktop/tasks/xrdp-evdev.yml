@@ -1,0 +1,190 @@
+---
+- name: Prepare the pinned xrdp and Xorg build
+  become: true
+  when: not ansible_check_mode
+  vars:
+    desktop_xrdp_server_revision: 6afb39b20732cde8116db67df28beb9d82bf5f7c
+    desktop_xrdp_driver_revision: 59d0735c4321b5baff3feaa980a01f78a1c1e96f
+    desktop_xrdp_evdev_prefix: >-
+      /opt/workstation/xrdp-evdev-{{ desktop_xrdp_server_revision[:7] }}-{{ desktop_xrdp_driver_revision[:7] }}
+  block:
+    - name: Require the Ubuntu version used for this build
+      ansible.builtin.assert:
+        that: ansible_facts['distribution_version'] == '26.04'
+        fail_msg: The evdev xrdp development build requires Ubuntu 26.04.
+
+    - name: Check for the pinned xrdp build
+      ansible.builtin.stat:
+        path: "{{ desktop_xrdp_evdev_prefix }}/sbin/xrdp"
+        get_checksum: false
+      register: desktop_xrdp_evdev_binary
+
+    - name: Build the pinned releases in an isolated Ubuntu container
+      when: not desktop_xrdp_evdev_binary.stat.exists
+      block:
+        - name: Create the system Workstation directory
+          ansible.builtin.file:
+            path: /opt/workstation
+            state: directory
+            owner: root
+            group: root
+            mode: '0755'
+
+        - name: Create a staging directory on the installation filesystem
+          ansible.builtin.tempfile:
+            path: /opt/workstation
+            state: directory
+            prefix: .xrdp-build.
+          register: desktop_xrdp_build_dir
+
+        - name: Stage the xrdp build script
+          ansible.builtin.copy:
+            src: xrdp-evdev/build.sh
+            dest: "{{ desktop_xrdp_build_dir.path }}/build.sh"
+            mode: '0644'
+
+        - name: Compile the upstream RDP listener and keyboard driver
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/docker
+              - run
+              - --rm
+              - --cpus=2
+              - --memory=2g
+              - --volume
+              - "{{ desktop_xrdp_build_dir.path }}:/out"
+              - ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+              - /bin/sh
+              - /out/build.sh
+              - "{{ desktop_xrdp_evdev_prefix }}"
+              - "{{ desktop_xrdp_server_revision }}"
+              - "{{ desktop_xrdp_driver_revision }}"
+          changed_when: true
+
+        - name: Create the archive extraction directory
+          ansible.builtin.file:
+            path: "{{ desktop_xrdp_build_dir.path }}/release"
+            state: directory
+            mode: '0755'
+
+        - name: Unpack the build in staging
+          ansible.builtin.unarchive:
+            src: "{{ desktop_xrdp_build_dir.path }}/release.tar.gz"
+            dest: "{{ desktop_xrdp_build_dir.path }}/release"
+            remote_src: true
+            owner: root
+            group: root
+
+        - name: Publish the pinned runtime
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/mv
+              - -T
+              - --no-clobber
+              - "{{ desktop_xrdp_build_dir.path }}/release"
+              - "{{ desktop_xrdp_evdev_prefix }}"
+          changed_when: true
+      always:
+        - name: Remove the xrdp build staging directory
+          ansible.builtin.file:
+            path: "{{ desktop_xrdp_build_dir.path }}"
+            state: absent
+          when: desktop_xrdp_build_dir.path is defined
+
+    - name: Verify the installed xrdp runtime can start
+      ansible.builtin.command:
+        argv: ["{{ desktop_xrdp_evdev_prefix }}/sbin/xrdp", --version]
+      changed_when: false
+
+    - name: Create the xrdp log directory
+      ansible.builtin.file:
+        path: "{{ desktop_xrdp_evdev_prefix }}/var/log"
+        state: directory
+        owner: root
+        group: xrdp
+        mode: '0750'
+
+    - name: Give the unprivileged RDP listener its own log
+      ansible.builtin.file:
+        path: "{{ desktop_xrdp_evdev_prefix }}/var/log/xrdp.log"
+        state: touch
+        owner: xrdp
+        group: xrdp
+        mode: '0640'
+        access_time: preserve
+        modification_time: preserve
+
+    - name: Install the configuration helper alongside the pinned runtime
+      ansible.builtin.copy:
+        src: xrdp-evdev/configure.py
+        dest: "{{ desktop_xrdp_evdev_prefix }}/configure-workstation.py"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Configure the isolated xrdp and its virtual Xorg devices
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ desktop_xrdp_evdev_prefix }}/configure-workstation.py"
+          - "{{ desktop_xrdp_evdev_prefix }}"
+          - "{{ workstation_desktop_xrdp_evdev_port | string }}"
+      register: desktop_xrdp_evdev_config
+      changed_when: desktop_xrdp_evdev_config.stdout == 'changed'
+
+    - name: Install the evdev xrdp services
+      ansible.builtin.template:
+        src: "xrdp-evdev-{{ item }}.service.j2"
+        dest: "/etc/systemd/system/workstation-xrdp-evdev-{{ item }}.service"
+        owner: root
+        group: root
+        mode: '0644'
+      loop: [sesman, listener]
+      register: desktop_xrdp_evdev_units
+
+    - name: Start the evdev listener with rollback to the packaged RDP service
+      block:
+        - name: Free the main loopback port when replacing the packaged listener
+          ansible.builtin.systemd_service:
+            name: xrdp
+            state: stopped
+            enabled: false
+          when: workstation_desktop_xrdp_evdev_port | int == 3389
+
+        - name: Run the new RDP listener
+          ansible.builtin.systemd_service:
+            name: workstation-xrdp-evdev-listener
+            daemon_reload: "{{ desktop_xrdp_evdev_units.changed }}"
+            state: "{{ 'restarted' if desktop_xrdp_evdev_config.changed or desktop_xrdp_evdev_units.changed else 'started' }}"
+            enabled: "{{ workstation_desktop_xrdp_evdev_port | int == 3389 }}"
+
+        - name: Verify the selected loopback port is listening
+          ansible.builtin.wait_for:
+            host: 127.0.0.1
+            port: "{{ workstation_desktop_xrdp_evdev_port | int }}"
+            connect_timeout: 1
+            timeout: 6
+          changed_when: false
+
+        - name: Leave the previous session manager available until old sessions finish
+          ansible.builtin.systemd_service:
+            name: xrdp-sesman
+            enabled: false
+          when: workstation_desktop_xrdp_evdev_port | int == 3389
+      rescue:
+        - name: Stop the failed evdev listener
+          ansible.builtin.systemd_service:
+            name: workstation-xrdp-evdev-listener
+            state: stopped
+            enabled: false
+
+        - name: Restore the packaged RDP service when its port was taken over
+          ansible.builtin.systemd_service:
+            name: xrdp
+            state: started
+            enabled: true
+          when: workstation_desktop_xrdp_evdev_port | int == 3389
+
+        - name: Report the unsuccessful xrdp switch
+          ansible.builtin.fail:
+            msg: The evdev RDP listener did not start successfully.

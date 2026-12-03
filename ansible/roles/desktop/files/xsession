@@ -1,9 +1,29 @@
 #!/bin/sh
 export PATH="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$HOME/.local/bin:$PATH"
-export XDG_CURRENT_DESKTOP=X-Cinnamon
-export XDG_SESSION_DESKTOP=cinnamon
+
+session=cinnamon
+if [ -r "$HOME/.config/workstation/desktop-session" ]; then
+    read -r session < "$HOME/.config/workstation/desktop-session"
+fi
+if [ "$session" = plasma-x11 ] && [ -x /usr/bin/startplasma-x11 ]; then
+    export XDG_CURRENT_DESKTOP=KDE
+    export XDG_SESSION_DESKTOP=KDE
+    export XDG_SESSION_TYPE=x11
+else
+    session=cinnamon
+    export XDG_CURRENT_DESKTOP=X-Cinnamon
+    export XDG_SESSION_DESKTOP=cinnamon
+fi
+
 if [ -f /usr/local/share/applications/workstation-chrome.desktop ] &&
     [ -z "$(xdg-mime query default x-scheme-handler/https)" ]; then
     xdg-mime default workstation-chrome.desktop x-scheme-handler/http x-scheme-handler/https
+fi
+
+if [ "$session" = plasma-x11 ]; then
+    plasma_profile=/usr/local/share/workstation/plasma
+    export XDG_CONFIG_DIRS="$plasma_profile/config:${XDG_CONFIG_DIRS:-/etc/xdg}"
+    export XDG_DATA_DIRS="$plasma_profile/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    exec /usr/bin/startplasma-x11
 fi
 exec cinnamon-session --session cinnamon

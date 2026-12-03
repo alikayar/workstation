@@ -1,0 +1,64 @@
+---
+- name: Install Plasma X11 and the desktop tools from Ubuntu
+  become: true
+  ansible.builtin.apt:
+    name:
+      - breeze
+      - dolphin
+      - fastfetch
+      - konsole
+      - kwin-x11
+      - papirus-icon-theme
+      - plasma-desktop
+      - plasma-session-x11
+      - systemsettings
+    state: present
+    install_recommends: false
+    policy_rc_d: 101
+
+- name: Install Plasma defaults and static assets
+  become: true
+  ansible.builtin.copy:
+    src: plasma/
+    dest: /usr/local/share/workstation/plasma/
+    owner: root
+    group: root
+    mode: preserve
+    directory_mode: '0755'
+
+- name: Create the directory for the initial Plasma layout
+  become: true
+  ansible.builtin.file:
+    path: /usr/local/share/workstation/plasma/data/plasma/look-and-feel/org.workstation.macchiato/contents/layouts
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Set the Plasma color scheme, icon theme and animation speed
+  become: true
+  ansible.builtin.template:
+    src: plasma-kdeglobals.j2
+    dest: /usr/local/share/workstation/plasma/config/kdeglobals
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Add the Workstation layout to first-time Plasma sessions
+  become: true
+  ansible.builtin.template:
+    src: plasma-layout.js.j2
+    dest: /usr/local/share/workstation/plasma/data/plasma/look-and-feel/org.workstation.macchiato/contents/layouts/org.kde.plasma.desktop-layout.js
+    owner: root
+    group: root
+    mode: '0644'
+  vars:
+    desktop_plasma_chrome: "{{ ['workstation-chrome.desktop'] if desktop_workstation_chrome.stat.executable | default(false) else [] }}"
+    desktop_plasma_chatgpt: >-
+      {{ desktop_chatgpt_files.stdout_lines | default([])
+         | select('match', '^/usr/share/applications/[^/]+[.]desktop$') | map('basename') | list }}
+
+- name: Set up the desktop VS Code profile
+  ansible.builtin.include_role:
+    name: vscode
+    tasks_from: desktop

@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ -t 1 ]; then
+    /usr/bin/fastfetch --config /usr/local/share/workstation/plasma/fastfetch.jsonc
+fi
+exec "${SHELL:-/bin/bash}"

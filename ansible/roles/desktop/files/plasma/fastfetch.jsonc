@@ -1,0 +1,23 @@
+{
+  "logo": {
+    "type": "builtin",
+    "source": "ubuntu_small",
+    "color": {"1": "#c6a0f6", "2": "#b7bdf8"},
+    "padding": {"right": 3}
+  },
+  "display": {
+    "separator": "  ",
+    "color": {"keys": "#c6a0f6", "title": "#cad3f5"}
+  },
+  "modules": [
+    "title",
+    "separator",
+    {"type": "os", "key": "OS"},
+    {"type": "de", "key": "Desktop"},
+    {"type": "cpu", "key": "CPU"},
+    {"type": "memory", "key": "RAM"},
+    {"type": "uptime", "key": "Uptime"},
+    "break",
+    "colors"
+  ]
+}

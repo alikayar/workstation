@@ -1,0 +1,12 @@
+[Unit]
+Description=Workstation xrdp evdev listener
+Requires=workstation-xrdp-evdev-sesman.service
+After=network.target workstation-xrdp-evdev-sesman.service
+
+[Service]
+Type=simple
+ExecStart={{ desktop_xrdp_evdev_prefix }}/sbin/xrdp --nodaemon
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

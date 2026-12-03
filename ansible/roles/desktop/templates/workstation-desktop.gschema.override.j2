@@ -1,0 +1,24 @@
+[org.cinnamon]
+favorite-apps={{ (['org.gnome.Terminal.desktop'] + desktop_chrome_favorite + desktop_chatgpt_favorites) | to_json }}
+panels-enabled=['1:0:bottom']
+enabled-applets=['panel1:left:0:menu@cinnamon.org:0', 'panel1:center:0:grouped-window-list@cinnamon.org:2', 'panel1:right:0:systray@cinnamon.org:3', 'panel1:right:1:xapp-status@cinnamon.org:4', 'panel1:right:2:keyboard@cinnamon.org:8', 'panel1:right:3:calendar@cinnamon.org:13']
+next-applet-id=15
+
+[org.cinnamon.theme]
+name='Workstation-Macchiato'
+
+[org.cinnamon.desktop.background]
+picture-uri='file://{{ desktop_wallpaper_directory }}/sublime-purple-night-sky.jpg'
+picture-options='zoom'
+
+[org.cinnamon.desktop.interface]
+gtk-theme='Yaru-dark'
+
+[org.gnome.libgnomekbd.keyboard]
+layouts=['tr', 'us']
+
+[org.gnome.Terminal.Legacy.Profile]
+use-theme-colors=false
+foreground-color='#cad3f5'
+background-color='#24273a'
+palette=['#494d64', '#ed8796', '#a6da95', '#eed49f', '#8aadf4', '#f5bde6', '#8bd5ca', '#b8c0e0', '#5b6078', '#ed8796', '#a6da95', '#eed49f', '#8aadf4', '#f5bde6', '#8bd5ca', '#a5adcb']

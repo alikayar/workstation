@@ -1,0 +1,46 @@
+---
+- name: Read ownership information for the X11 session launcher
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/.xsession"
+    follow: false
+    get_mime: false
+  register: desktop_xsession
+
+- name: Determine whether Workstation can manage the X11 session launcher
+  ansible.builtin.set_fact:
+    desktop_xsession_managed: >-
+      {{ not desktop_xsession.stat.exists or
+         (desktop_xsession.stat.isreg | default(false) and
+          desktop_xsession.stat.checksum | default('') in desktop_xsession_checksums) }}
+  vars:
+    desktop_xsession_checksums:
+      # SHA-1 of the previously shipped Cinnamon-only launcher.
+      - cb21e5bff181dfd8da3d017d07fe6bf5dcb4b66c
+      - "{{ lookup('ansible.builtin.file', role_path ~ '/files/xsession', rstrip=false) | hash('sha1') }}"
+
+- name: Require a managed launcher for Plasma X11
+  ansible.builtin.assert:
+    that: desktop_xsession_managed
+    fail_msg: The existing .xsession is customized. Back it up and move it aside before selecting Plasma X11.
+  when: workstation_desktop_session == 'plasma-x11'
+
+- name: Install Workstation's X11 session launcher and selection
+  when: desktop_xsession_managed
+  block:
+    - name: Create the user Workstation configuration directory
+      ansible.builtin.file:
+        path: "{{ workstation_home }}/.config/workstation"
+        state: directory
+        mode: '0700'
+
+    - name: Install the X11 session launcher
+      ansible.builtin.copy:
+        src: xsession
+        dest: "{{ workstation_home }}/.xsession"
+        mode: '0700'
+
+    - name: Select the desktop session
+      ansible.builtin.copy:
+        content: "{{ workstation_desktop_session }}\n"
+        dest: "{{ workstation_home }}/.config/workstation/desktop-session"
+        mode: '0600'

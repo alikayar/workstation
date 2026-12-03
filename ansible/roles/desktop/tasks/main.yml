@@ -7,6 +7,13 @@
       - ansible_facts['service_mgr'] == 'systemd'
     fail_msg: The desktop role requires Ubuntu 24.04 or 26.04 LTS on x86_64 with systemd.
 
+- name: Validate the selected desktop session
+  ansible.builtin.assert:
+    that:
+      - workstation_desktop_session in ['cinnamon', 'plasma-x11']
+      - workstation_desktop_session != 'plasma-x11' or ansible_facts['distribution_version'] == '26.04'
+    fail_msg: Select cinnamon or plasma-x11. The Plasma X11 profile requires Ubuntu 26.04 LTS.
+
 - name: Install Cinnamon X11 and xrdp without starting the default listener
   become: true
   ansible.builtin.apt:
@@ -14,6 +21,7 @@
       - cinnamon
       - cinnamon-session
       - dbus-x11
+      - gnome-terminal
       - libfuse2t64
       - libgl1-mesa-dri
       - ssl-cert
@@ -21,11 +29,12 @@
       - xdg-utils
       - xorgxrdp
       - xrdp
+      - yaru-theme-gtk
     state: present
     install_recommends: false
     policy_rc_d: 101
 
-- name: Set Cinnamon as the default X11 session for the development user
+- name: Install a fallback Cinnamon launcher for new X11 users
   ansible.builtin.copy:
     src: xsession
     dest: "{{ workstation_home }}/.xsession"
@@ -61,9 +70,13 @@
           Name=Chrome for Testing
           Type=Application
           Exec={{ agent_tools_browser_chrome_dir }}/chrome-linux64/chrome %U
+          Icon=web-browser
           Terminal=false
           Categories=Network;WebBrowser;
           MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+
+- name: Add Turkish Q keyboard support to xrdp
+  ansible.builtin.import_tasks: xrdp-turkish.yml
 
 - name: Read whether the xrdp configuration is installed
   ansible.builtin.stat:
@@ -133,7 +146,24 @@
           changed_when: false
           when: not ansible_check_mode
 
+    - name: Check for an installed evdev listener before returning to packaged RDP
+      ansible.builtin.stat:
+        path: /etc/systemd/system/workstation-xrdp-evdev-listener.service
+        get_checksum: false
+      register: desktop_xrdp_evdev_unit
+      when: not workstation_desktop_xrdp_evdev_enabled | bool
+
+    - name: Release the RDP port when returning to the packaged listener
+      ansible.builtin.systemd_service:
+        name: workstation-xrdp-evdev-listener
+        state: stopped
+        enabled: false
+      when:
+        - not workstation_desktop_xrdp_evdev_enabled | bool
+        - desktop_xrdp_evdev_unit.stat.exists | default(false)
+
     - name: Start and enable the configured RDP listener
+      when: not workstation_desktop_xrdp_evdev_enabled | bool
       ansible.builtin.systemd_service:
         name: xrdp
         daemon_reload: "{{ ansible_facts['distribution_version'] == '26.04' }}"
@@ -175,3 +205,17 @@
         path: "{{ desktop_chatgpt_download.path }}"
         state: absent
       when: desktop_chatgpt_download.path is defined
+
+- name: Apply Cinnamon appearance and keyboard defaults
+  ansible.builtin.import_tasks: appearance.yml
+
+- name: Prepare the Plasma X11 desktop profile
+  ansible.builtin.import_tasks: plasma.yml
+  when: workstation_desktop_session == 'plasma-x11'
+
+- name: Select the desktop for the next X11 login
+  ansible.builtin.import_tasks: session.yml
+
+- name: Use xrdp with evdev keyboard codes
+  ansible.builtin.import_tasks: xrdp-evdev.yml
+  when: workstation_desktop_xrdp_evdev_enabled | bool

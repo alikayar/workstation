@@ -1,0 +1,13 @@
+[Unit]
+Description=Workstation xrdp evdev session manager
+PartOf=workstation-xrdp-evdev-listener.service
+
+[Service]
+Type=simple
+RuntimeDirectory=workstation-xrdp-evdev
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=restart
+ExecStartPre=/usr/bin/install -d -o root -g root -m 0755 /run/workstation-xrdp-evdev/sockets
+ExecStartPre=/usr/bin/install -d -o root -g xrdp -m 0775 /run/workstation-xrdp-evdev/service
+ExecStart={{ desktop_xrdp_evdev_prefix }}/sbin/xrdp-sesman --nodaemon
+Restart=on-failure
