@@ -2,6 +2,11 @@ workstation_user: "{{ lookup('env', 'USER') }}"
 workstation_home: "{{ lookup('env', 'HOME') }}"
 
 workstation_dotfiles_enabled: false
+workstation_desktop_enabled: false
+workstation_desktop_session: cinnamon
+workstation_desktop_xrdp_evdev_enabled: false
+workstation_desktop_xrdp_evdev_port: 3389
+workstation_tailscale_enabled: false
 
 # Direct playbook runs include the catalog's languages unless explicitly narrowed.
 workstation_setup_catalog: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/setup-options.json') | from_json }}"
