@@ -69,7 +69,7 @@
   become: false
   ansible.builtin.command: "{{ mise_binary }} install --dry-run-code --quiet"
   environment:
-    MISE_CONFIG_FILE: "{{ mise_config_dest }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ mise_config_dest }}"
   register: mise_tools_check
   changed_when: false
   failed_when: mise_tools_check.rc not in [0, 1]
@@ -78,7 +78,7 @@
   become: false
   ansible.builtin.command: "{{ mise_binary }} install --quiet --yes"
   environment:
-    MISE_CONFIG_FILE: "{{ mise_config_dest }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ mise_config_dest }}"
     MISE_HTTP_TIMEOUT: 2m
   register: mise_tools_install
   until: mise_tools_install.rc == 0
@@ -93,7 +93,7 @@
   become: false
   ansible.builtin.command: "{{ mise_binary }} where php"
   environment:
-    MISE_CONFIG_FILE: "{{ mise_config_dest }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ mise_config_dest }}"
   register: mise_php_install
   changed_when: false
   when:
@@ -114,6 +114,8 @@
 - name: Refresh runtime shims for noninteractive commands
   become: false
   ansible.builtin.command: "{{ mise_binary }} reshim"
+  environment:
+    MISE_GLOBAL_CONFIG_FILE: "{{ mise_config_dest }}"
   # Rebuild derived command links; tool/config changes are reported above.
   changed_when: false
   when: not ansible_check_mode

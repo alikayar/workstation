@@ -28,7 +28,7 @@ Keep private host keys and personal browser profiles on the host. Do not expose 
 
 ## Ubuntu server baseline
 
-The [security role](../ansible/roles/security/tasks/main.yml) is enabled by default through `workstation_security_enabled: true`. Full direct Ansible applies and the confirmed Windows Ubuntu development scope include it. It requires systemd and installs OpenSSH, UFW, AppArmor, unattended security upgrades and password-quality enforcement. It locks root password login, grants the development account sudo membership, configures key-only SSH for that account, disables agent/X11 forwarding, permits local TCP forwarding, opens TCP/22 in UFW and enables the firewall. Security updates do not automatically reboot the machine.
+The [security role](../ansible/roles/security/tasks/main.yml) is enabled by default through `workstation_security_enabled: true`. It is part of the base scope in both setup menus and in a full direct Ansible apply. It requires systemd and installs OpenSSH, UFW, AppArmor, unattended security upgrades and password-quality enforcement. It locks root password login, grants the development account sudo membership, configures key-only SSH for that account, disables agent/X11 forwarding, permits local TCP forwarding, opens TCP/22 in UFW and enables the firewall. Security updates do not automatically reboot the machine.
 
 This role changes access policy. Before applying it, establish working public-key access for the intended account, confirm SSH is on port 22, and keep a console/recovery route available. A custom SSH port, additional users or additional inbound services need a reviewed configuration change; the role does not infer those exceptions. Do not run it over your only password-authenticated session and assume you can reconnect.
 
@@ -39,6 +39,12 @@ ansible-playbook ansible/site.yml --tags security --ask-become-pass
 ```
 
 Set `workstation_security_enabled: false` in ignored host variables or deliberately skip the `security` tag to omit this role. This skips future management; it does not undo a previously applied policy. The role checks selected effective SSH settings after applying, but it does not prove a new remote connection works. Keep the existing session open until a separately opened connection succeeds. The role does not provide the host-enforced Hyper-V policy, restrict outbound Internet traffic or isolate Docker-published services. Guest-root processes can alter guest-side controls. The Windows Ubuntu workflow also has its own guest/bootstrap setup. Declining the Workstation development setup skips this Ansible role; the guest bootstrap and host-side network policy remain separate.
+
+## Desktop and tailnet access
+
+The desktop role binds xrdp to guest loopback at `127.0.0.1:3389`. Use a [local SSH tunnel](getting-started.md#connect-to-the-desktop-over-ssh) to connect using existing key-based access. The Tailscale role runs inside Ubuntu and leaves the Windows host and Hyper-V network policy to their existing owners. See [Tailscale installation](getting-started.md#install-tailscale-on-a-vm) and [Hyper-V network isolation](hyperv.md#network-isolation).
+
+If you enable RDP over the tailnet, grant only the intended clients access to the VM and the selected TCP port. Review existing broad grants or ACLs before exposing the listener through Serve, then verify access from an allowed and a denied client. Keep RDP tailnet-only and leave Funnel disabled. [Tailscale Grants](https://tailscale.com/docs/features/access-control/grants/grants-explained) · [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
 
 ## Privilege, data and maintenance
 

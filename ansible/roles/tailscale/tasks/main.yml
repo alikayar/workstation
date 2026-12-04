@@ -1,0 +1,57 @@
+---
+- name: Require systemd for the Tailscale daemon
+  ansible.builtin.assert:
+    that: ansible_facts['service_mgr'] == 'systemd'
+    fail_msg: The optional Tailscale role requires Ubuntu with systemd.
+
+- name: Read installed packages
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Install Tailscale from the official stable repository
+  become: true
+  when: "'tailscale' not in ansible_facts.packages"
+  block:
+    - name: Ensure the APT signing key directory exists
+      ansible.builtin.file:
+        path: /usr/share/keyrings
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install the Tailscale repository signing key
+      ansible.builtin.get_url:
+        url: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_facts['distribution_release'] }}.noarmor.gpg"
+        checksum: sha256:3e03dacf222698c60b8e2f990b809ca1b3e104de127767864284e6c228f1fb39
+        dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Configure the Tailscale stable APT source
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/tailscale.list
+        owner: root
+        group: root
+        mode: '0644'
+        content: >
+          deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg]
+          https://pkgs.tailscale.com/stable/ubuntu {{ ansible_facts['distribution_release'] }} main
+
+    - name: Install the Tailscale package
+      ansible.builtin.apt:
+        name: tailscale
+        state: present
+        install_recommends: false
+        update_cache: true
+        policy_rc_d: 101
+      when: not ansible_check_mode
+
+- name: Enable and start the Tailscale daemon
+  become: true
+  ansible.builtin.systemd_service:
+    name: tailscaled
+    enabled: true
+    state: started
+  when: not ansible_check_mode or 'tailscale' in ansible_facts.packages

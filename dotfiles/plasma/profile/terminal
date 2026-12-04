@@ -1,0 +1,13 @@
+#!/bin/sh
+if [ -t 1 ]; then
+    profile=$(dirname "$0")
+    columns=$(tput cols 2>/dev/null) || columns=80
+    if [ "$columns" -lt 76 ]; then
+        /usr/bin/fastfetch --config "$profile/fastfetch.jsonc" --logo-type none
+    elif [ "$TERM" = xterm-kitty ]; then
+        /usr/bin/fastfetch --config "$profile/fastfetch.jsonc" --logo-type kitty-direct --logo "$profile/moon-moth.png" --logo-width 24
+    else
+        /usr/bin/fastfetch --config "$profile/fastfetch.jsonc" --logo-type file-raw --logo "$profile/relay.ansi"
+    fi
+fi
+exec "${SHELL:-/bin/bash}"

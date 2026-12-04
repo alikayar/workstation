@@ -12,6 +12,7 @@
     state: present
 
 - name: Set Zsh as the user login shell
+  when: workstation_dotfiles_enabled | bool
   become: true
   ansible.builtin.user:
     name: "{{ workstation_user }}"
@@ -83,41 +84,44 @@
     path: "/tmp/starship-{{ shell_starship_version }}-{{ shell_starship_arch }}.tar.gz"
     state: absent
 
-- name: Install the noninteractive Zsh environment
-  become: false
-  ansible.builtin.copy:
-    src: "{{ playbook_dir | dirname }}/dotfiles/zsh/.zshenv"
-    dest: "{{ workstation_home }}/.zshenv"
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-    mode: '0644'
-    backup: true
+- name: Apply the Workstation shell dotfiles
+  when: workstation_dotfiles_enabled | bool
+  block:
+    - name: Install the noninteractive Zsh environment
+      become: false
+      ansible.builtin.copy:
+        src: "{{ playbook_dir | dirname }}/dotfiles/zsh/.zshenv"
+        dest: "{{ workstation_home }}/.zshenv"
+        owner: "{{ workstation_user }}"
+        group: "{{ workstation_user }}"
+        mode: '0644'
+        backup: true
 
-- name: Install the Zsh configuration
-  become: false
-  ansible.builtin.copy:
-    src: "{{ shell_zshrc_src }}"
-    dest: "{{ shell_zshrc_dest }}"
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-    mode: '0644'
-    backup: true
+    - name: Install the Zsh configuration
+      become: false
+      ansible.builtin.copy:
+        src: "{{ shell_zshrc_src }}"
+        dest: "{{ shell_zshrc_dest }}"
+        owner: "{{ workstation_user }}"
+        group: "{{ workstation_user }}"
+        mode: '0644'
+        backup: true
 
-- name: Ensure the Starship configuration directory exists
-  become: false
-  ansible.builtin.file:
-    path: "{{ workstation_home }}/.config"
-    state: directory
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-    mode: '0755'
+    - name: Ensure the Starship configuration directory exists
+      become: false
+      ansible.builtin.file:
+        path: "{{ workstation_home }}/.config"
+        state: directory
+        owner: "{{ workstation_user }}"
+        group: "{{ workstation_user }}"
+        mode: '0755'
 
-- name: Install the Starship configuration
-  become: false
-  ansible.builtin.copy:
-    src: "{{ shell_starship_config_src }}"
-    dest: "{{ shell_starship_config_dest }}"
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-    mode: '0644'
-    backup: true
+    - name: Install the Starship configuration
+      become: false
+      ansible.builtin.copy:
+        src: "{{ shell_starship_config_src }}"
+        dest: "{{ shell_starship_config_dest }}"
+        owner: "{{ workstation_user }}"
+        group: "{{ workstation_user }}"
+        mode: '0644'
+        backup: true

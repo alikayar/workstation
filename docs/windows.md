@@ -20,7 +20,7 @@ wvm setup codex       # Optional Windows Codex defaults and instructions
 
 The installer places a managed CMD launcher, PowerShell dispatcher and checkout-location record under `%LOCALAPPDATA%\Workstation\bin`, adds that directory to the user's PATH once and updates the current PowerShell process PATH. It does not install terminal applications, change profiles, enable Hyper-V or create a VM. Reruns update only files marked as Workstation-managed; unrelated files, another existing `wvm` command and linked paths are refused. The installed dispatcher is a small forwarding script; command routing and all implementation code run directly from this checkout. Keep the checkout in place, and rerun installation after moving it. Other terminal processes may retain their old PATH; signing out and back in refreshes that environment. The CMD launcher runs inbox PowerShell 5.1 with process-only `RemoteSigned`; persistent execution policies and Group Policy are not changed. Downloaded scripts still need to be trusted/unblocked before use.
 
-For a new VM, continue with [Hyper-V creation](hyperv.md#create-a-vm). For an existing environment, [connect over SSH](host.md).
+For a new VM, open an elevated PowerShell window and follow [Hyper-V creation](hyperv.md#create-a-vm). The Ubuntu setup menu uses the catalog from the linked checkout. Updating that checkout in place makes menu changes available the next time you run `wvm create`. For an existing environment, [connect over SSH](host.md).
 
 ## Codex host setup
 

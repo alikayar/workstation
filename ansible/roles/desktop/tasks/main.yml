@@ -207,6 +207,7 @@
       when: desktop_chatgpt_download.path is defined
 
 - name: Apply Cinnamon appearance and keyboard defaults
+  when: workstation_dotfiles_enabled | bool
   ansible.builtin.import_tasks: appearance.yml
 
 - name: Prepare the Plasma X11 desktop profile

@@ -1,0 +1,8 @@
+/workstation text eol=lf
+/ansible.cfg text eol=lf
+ansible/** text=auto eol=lf
+dotfiles/** text=auto eol=lf
+*.patch text eol=lf whitespace=-blank-at-eol
+*.so binary
+*.png binary
+*.jpg binary

@@ -5,60 +5,151 @@
     name:
       - breeze
       - dolphin
+      - dolphin-plugins
       - fastfetch
+      - fonts-jetbrains-mono
+      - kate
+      - kitty
       - konsole
       - kwin-x11
+      - ksystemstats
       - papirus-icon-theme
       - plasma-desktop
       - plasma-session-x11
+      - qml6-module-org-kde-ksysguard
+      - qml6-module-org-kde-plasma-plasma5support
       - systemsettings
     state: present
     install_recommends: false
     policy_rc_d: 101
 
-- name: Install Plasma defaults and static assets
-  become: true
-  ansible.builtin.copy:
-    src: plasma/
-    dest: /usr/local/share/workstation/plasma/
-    owner: root
-    group: root
-    mode: preserve
-    directory_mode: '0755'
-
-- name: Create the directory for the initial Plasma layout
-  become: true
-  ansible.builtin.file:
-    path: /usr/local/share/workstation/plasma/data/plasma/look-and-feel/org.workstation.macchiato/contents/layouts
-    state: directory
-    owner: root
-    group: root
-    mode: '0755'
-
-- name: Set the Plasma color scheme, icon theme and animation speed
-  become: true
-  ansible.builtin.template:
-    src: plasma-kdeglobals.j2
-    dest: /usr/local/share/workstation/plasma/config/kdeglobals
-    owner: root
-    group: root
-    mode: '0644'
-
-- name: Add the Workstation layout to first-time Plasma sessions
-  become: true
-  ansible.builtin.template:
-    src: plasma-layout.js.j2
-    dest: /usr/local/share/workstation/plasma/data/plasma/look-and-feel/org.workstation.macchiato/contents/layouts/org.kde.plasma.desktop-layout.js
-    owner: root
-    group: root
-    mode: '0644'
-  vars:
-    desktop_plasma_chrome: "{{ ['workstation-chrome.desktop'] if desktop_workstation_chrome.stat.executable | default(false) else [] }}"
-    desktop_plasma_chatgpt: >-
-      {{ desktop_chatgpt_files.stdout_lines | default([])
-         | select('match', '^/usr/share/applications/[^/]+[.]desktop$') | map('basename') | list }}
-
 - name: Set up the desktop VS Code profile
   ansible.builtin.include_role:
     name: vscode
     tasks_from: desktop
+    apply:
+      tags: [desktop]
+
+- name: Apply the Workstation Plasma dotfiles
+  when: workstation_dotfiles_enabled | bool
+  block:
+    - name: Configure the Projects place and Git integration in Dolphin
+      become: false
+      ansible.builtin.script:
+        cmd: dolphin-projects.py
+        executable: /usr/bin/python3
+      register: desktop_dolphin_projects
+      changed_when: desktop_dolphin_projects.stdout | default('') | trim | length > 0
+      when: not ansible_check_mode
+
+    - name: Configure Kate for browsing Git repositories
+      ansible.builtin.import_tasks: kate.yml
+
+    - name: Install Plasma defaults and static assets
+      become: true
+      ansible.builtin.copy:
+        src: "{{ playbook_dir | dirname }}/dotfiles/plasma/profile/"
+        dest: /usr/local/share/workstation/plasma/
+        owner: root
+        group: root
+        mode: '0644'
+        directory_mode: '0755'
+
+    - name: Enable the managed Dolphin service menus
+      become: true
+      ansible.builtin.file:
+        path: "/usr/local/share/workstation/plasma/data/kio/servicemenus/{{ item }}"
+        mode: '0755'
+      loop:
+        - workstation-open-in-kate.desktop
+        - workstation-open-in-kitty.desktop
+
+    - name: Remove the retired Fastfetch cat from the managed Plasma profile
+      become: true
+      ansible.builtin.file:
+        path: /usr/local/share/workstation/plasma/moon-cat.png
+        state: absent
+
+    - name: Create the Kitty user configuration directory
+      become: false
+      ansible.builtin.file:
+        path: "{{ workstation_home }}/.config/kitty"
+        state: directory
+
+    - name: Start new Kitty profiles with the managed Hollow settings
+      become: false
+      ansible.builtin.copy:
+        dest: "{{ workstation_home }}/.config/kitty/kitty.conf"
+        content: "include /usr/local/share/workstation/plasma/config/kitty/kitty.conf\n"
+        mode: '0600'
+        force: false
+
+    - name: Create GTK user style directories
+      ansible.builtin.file:
+        path: "{{ workstation_home }}/.config/gtk-{{ item }}.0"
+        state: directory
+        mode: '0700'
+      loop: ['3', '4']
+
+    - name: Inherit the Hollow palette in GTK stylesheets
+      ansible.builtin.lineinfile:
+        path: "{{ workstation_home }}/.config/gtk-{{ item }}.0/gtk.css"
+        regexp: '^@import url\("file://[^"]*/workstation/(?:plasma/data/workstation/)?hollow-gtk\.css"\);$'
+        line: '@import url("file:///usr/local/share/workstation/plasma/data/workstation/hollow-gtk.css");'
+        insertbefore: BOF
+        create: true
+        mode: '0600'
+      loop: ['3', '4']
+
+    - name: Create the directory for the initial Plasma layout
+      become: true
+      ansible.builtin.file:
+        path: /usr/local/share/workstation/plasma/data/plasma/look-and-feel/org.workstation.macchiato/contents/layouts
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Set the Plasma color scheme, icon theme and animation speed
+      become: true
+      ansible.builtin.template:
+        src: "{{ playbook_dir | dirname }}/dotfiles/plasma/templates/plasma-kdeglobals.j2"
+        dest: /usr/local/share/workstation/plasma/config/kdeglobals
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Set the Plasma lock screen wallpaper
+      become: true
+      ansible.builtin.template:
+        src: "{{ playbook_dir | dirname }}/dotfiles/plasma/templates/plasma-kscreenlockerrc.j2"
+        dest: /usr/local/share/workstation/plasma/config/kscreenlockerrc
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Find the installed VS Code launcher
+      ansible.builtin.stat:
+        path: "/usr/share/applications/{{ item }}"
+        get_checksum: false
+        get_mime: false
+      loop:
+        - com.microsoft.VSCode.desktop
+        - code.desktop
+      register: desktop_plasma_code_launchers
+
+    - name: Add the Workstation layout to first-time Plasma sessions
+      become: true
+      ansible.builtin.template:
+        src: "{{ playbook_dir | dirname }}/dotfiles/plasma/templates/plasma-layout.js.j2"
+        dest: /usr/local/share/workstation/plasma/data/plasma/look-and-feel/org.workstation.macchiato/contents/layouts/org.kde.plasma.desktop-layout.js
+        owner: root
+        group: root
+        mode: '0644'
+      vars:
+        desktop_plasma_code: >-
+          {{ desktop_plasma_code_launchers.results | selectattr('stat.exists') | map(attribute='item') | list | first | default('') }}
+        desktop_plasma_chrome: "{{ ['workstation-chrome.desktop'] if desktop_workstation_chrome.stat.executable | default(false) else [] }}"
+        desktop_plasma_chatgpt: >-
+          {{ desktop_chatgpt_files.stdout_lines | default([])
+             | select('match', '^/usr/share/applications/[^/]+[.]desktop$') | map('basename') | list }}

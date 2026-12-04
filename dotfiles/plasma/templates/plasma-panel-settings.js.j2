@@ -1,0 +1,27 @@
+function configureWorkstationClock(clock) {
+    clock.currentConfigGroup = ["Appearance"];
+    clock.writeConfig("showDate", false);
+    clock.writeConfig("use24hFormat", 2);
+    clock.writeConfig("autoFontAndSize", false);
+    clock.writeConfig("fontSize", 13);
+    clock.reloadConfig();
+}
+
+function configureWorkstationTray(widget) {
+    const containmentId = Number(widget.readConfig("SystrayContainmentId", 0));
+    const tray = (containmentId && desktopById(containmentId)) || widget;
+
+    const visible = ["org.kde.plasma.keyboardlayout", "org.kde.plasma.notifications", "org.kde.plasma.clipboard"];
+    const tuckedAway = ["org.kde.plasma.mediacontroller", "org.kde.plasma.devicenotifier"];
+    tray.currentConfigGroup = ["General"];
+    if (tray === widget && !tray.readConfig("knownItems", "")) {
+        const parentGroup = ["General"];
+        tray.currentConfigGroup = [String(widget.id), "General"];
+        if (!tray.readConfig("knownItems", "")) tray.currentConfigGroup = parentGroup;
+    }
+    const shown = String(tray.readConfig("shownItems", "")).split(",").filter(Boolean);
+    const hidden = String(tray.readConfig("hiddenItems", "")).split(",").filter(Boolean);
+    tray.writeConfig("shownItems", Array.from(new Set(shown.filter(id => !tuckedAway.includes(id)).concat(visible))).join(","));
+    tray.writeConfig("hiddenItems", Array.from(new Set(hidden.filter(id => !visible.includes(id)).concat(tuckedAway))).join(","));
+    tray.reloadConfig();
+}

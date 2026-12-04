@@ -1,63 +1,147 @@
-function Read-WorkstationSelection([string]$Title, [string[]]$Keys, [string[]]$Labels, [switch]$All) {
-    Write-Host $Title
-    for($i=0;$i -lt $Keys.Count;$i++){Write-Host ('  {0}. {1} - {2}' -f ($i+1),$Keys[$i],$Labels[$i])}
-    if($All){return $Keys}
-    while($true){
-        $answer=([string](Read-Host 'Select all, none, or comma-separated numbers/names [all]')).Trim().ToLowerInvariant()
-        if($answer -in @('','all')){return $Keys}
-        if($answer -eq 'none'){return}
-        $selected=@();$invalid=@()
-        foreach($value in @($answer.Split(',') | ForEach-Object {$_.Trim()} | Where-Object {$_})){
-            $index=0
-            if([int]::TryParse($value,[ref]$index) -and $index -ge 1 -and $index -le $Keys.Count){$selected+=$Keys[$index-1]}
-            elseif($value -in $Keys){$selected+=$value}
-            else{$invalid+=$value}
+function Test-WorkstationMenuTerminal([int]$Rows) {
+    return $Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected -and
+        -not [Console]::IsOutputRedirected -and [Console]::WindowHeight -ge $Rows -and [Console]::WindowWidth -ge 64
+}
+
+function Read-WorkstationMenu($Catalog, [hashtable]$Selection) {
+    $options = @($Catalog.languages) + @($Catalog.components)
+    $menu = $Catalog.menu
+    $groups = @(
+        @{ Title = 'Languages'; Options = $Catalog.languages }
+        @{ Title = 'Tools'; Options = $Catalog.components }
+    )
+    $index = 0
+    while (Test-WorkstationMenuTerminal ($options.Count + 8)) {
+        Clear-Host
+        Write-Host $menu.title -ForegroundColor Cyan
+        Write-Host $menu.instructions
+        $offset = 0
+        foreach ($group in $groups) {
+            Write-Host $group.Title -ForegroundColor Cyan
+            foreach ($option in $group.Options) {
+                $mark = if ($selection.ContainsKey($option.id)) { 'x' } else { ' ' }
+                $prefix = if ($offset -eq $index) { '>' } else { ' ' }
+                $line = '{0} [{1}] {2}' -f $prefix, $mark, $option.label
+                if ($offset -eq $index) {
+                    Write-Host $line -ForegroundColor Black -BackgroundColor Cyan
+                } elseif ($mark -eq 'x') {
+                    Write-Host $line -ForegroundColor Green
+                } else {
+                    Write-Host $line
+                }
+                $offset++
+            }
         }
-        if(-not $invalid.Count){return @($selected | Select-Object -Unique)}
-        Write-Host ('Unknown selection(s): '+($invalid -join ', '))
+        Write-Host ('Selected: ' + $Selection.Count)
+        Write-Host $menu.navigation -ForegroundColor Cyan
+        Write-Host $menu.exit_keys
+        try { $key = [Console]::ReadKey($true).Key } catch [InvalidOperationException] { break }
+        switch ($key) {
+            UpArrow { $index = ($index + $options.Count - 1) % $options.Count }
+            DownArrow { $index = ($index + 1) % $options.Count }
+            Spacebar {
+                $id = $options[$index].id
+                if ($selection.ContainsKey($id)) { $selection.Remove($id) } else { $selection[$id] = $true }
+            }
+            Enter {
+                Clear-Host
+                return $Selection
+            }
+            Escape { return $null }
+        }
+    }
+
+    while ($true) {
+        Write-Host $menu.title -ForegroundColor Cyan
+        Write-Host $menu.instructions
+        $number = 0
+        foreach ($group in $groups) {
+            Write-Host $group.Title -ForegroundColor Cyan
+            foreach ($option in $group.Options) {
+                $number++
+                $mark = if ($selection.ContainsKey($option.id)) { 'x' } else { ' ' }
+                Write-Host ('  {0,2}. [{1}] {2}' -f $number, $mark, $option.label)
+            }
+        }
+        $answer = ([string](Read-Host $menu.number_prompt)).Trim()
+        if (-not $answer) { return $selection }
+        if ($answer -eq 's') { return $null }
+        if ($answer -eq '-') {
+            $Selection = @{}
+            continue
+        }
+        $chosen = @{}
+        $valid = $true
+        foreach ($part in $answer.Split(',')) {
+            $number = 0
+            if ($part.Trim() -notmatch '^[0-9]{1,2}$' -or
+                -not [int]::TryParse($part.Trim(), [ref]$number) -or $number -lt 1 -or $number -gt $options.Count) {
+                $valid = $false
+                break
+            }
+            $chosen[$options[$number - 1].id] = $true
+        }
+        if ($valid) { $Selection = $chosen }
+        else { Write-Host 'Enter valid item numbers from the list.' -ForegroundColor Yellow }
     }
 }
 
-function Read-WorkstationConfiguration([switch]$Enable) {
-    $enabled=[bool]$Enable;$all=$false
-    if(-not $Enable){
-        do {
-            $answer=([string](Read-Host 'Install the Workstation development environment? Choose all, custom, or none [all]')).Trim().ToLowerInvariant()
-        } while($answer -notin @('','all','custom','none','y','yes','n','no'))
-        $enabled=$answer -notin @('none','n','no')
-        $all=$answer -in @('','all')
-    }
-    $name='';$email='';$languages=@();$components=@()
-    if($enabled){
-        Write-Host 'Base: common installer prerequisites, Ubuntu doctor/service commands, security baseline, Zsh/default shell, Git/config, mise/config and shared CLI tools.'
-        Write-Host 'Security: key-only SSH for this user on port 22, root login disabled, UFW firewall, AppArmor, automatic security updates without reboot, and 15-character minimum for future password changes.'
-        $languages=@(Read-WorkstationSelection 'Language runtimes' @('node','python','go','bun','php') @('Node.js','Python','Go','Bun','PHP + Composer and build prerequisites') -All:$all)
-        if($languages.Count){Write-Host 'Selected languages include native dependency build tools (C/C++, make, pkg-config); system Python is part of the base.'}
-        $components=@(Read-WorkstationSelection 'Development tools' @('codex','docker','vscode') @('VM Codex with full filesystem access, config/AGENTS/rules replacement and draw.io; includes Node/Python','Docker Engine/service and root-equivalent docker group membership','Remote VS Code server settings; no host installation') -All:$all)
-        $components+=@(Read-WorkstationSelection 'Helper tools' @('browser','graphify') @('Chrome and AppArmor policy; enables DevTools when Codex is selected','Repository indexing with its own pinned Python runtime') -All:$all)
-        do {
-            $answer=([string](Read-Host 'Install the Ubuntu desktop (Cinnamon, xrdp and ChatGPT Desktop)? [Y/n]')).Trim()
-        } while($answer -notin @('','y','yes','n','no'))
-        if($answer -notin @('n','no')){$components+='desktop'}
-        $required=@()
-        if('codex' -in $components){$required+=@('node','python')}
-        $added=@($required | Where-Object {$_ -notin $languages} | Select-Object -Unique)
-        $languages=@(@($languages)+$required | Select-Object -Unique)
-        if($added.Count){Write-Host ('Required runtimes added for selected tools: '+($added -join ', '));Write-Host 'Native dependency build tools (C/C++, make, pkg-config) are included.'}
-        Write-Host ('Selected languages: '+$(if($languages.Count){$languages -join ', '}else{'none'}))
-        Write-Host ('Selected tools: '+$(if($components.Count){$components -join ', '}else{'none'}))
-        Write-Host 'The base environment is included. PHP includes Composer/build dependencies. Omitted choices do not uninstall existing software.'
-        do {
-            $answer=([string](Read-Host 'Apply this scope inside Ubuntu? [Y/n]')).Trim()
-        } while($answer -notin @('','y','yes','n','no'))
-        $enabled=$answer -notin @('n','no')
-        if($enabled){
-            do {$name=(Read-Host 'Git author name').Trim()} while(-not $name -or $name -match '[\r\n]')
-            do {$email=(Read-Host 'Git author email').Trim()} while($email -notmatch '^[^\s@]+@[^\s@]+$')
+function Write-WorkstationReview($Catalog, [string[]]$Languages, [string[]]$Components, [string[]]$Added) {
+    Write-Host $Catalog.menu.review_title -ForegroundColor Cyan
+    Write-Host 'Base Ubuntu tools, shell and security setup: Included'
+    $groups = @(
+        @{ Title = 'Languages'; Options = $Catalog.languages; Chosen = $Languages }
+        @{ Title = 'Tools'; Options = $Catalog.components; Chosen = $Components }
+    )
+    foreach ($group in $groups) {
+        $options = @($group.Options | Where-Object { $_.id -in $group.Chosen })
+        Write-Host ''
+        Write-Host ('{0} ({1})' -f $group.Title, $options.Count) -ForegroundColor Cyan
+        if (-not $options.Count) { Write-Host '  None selected' }
+        foreach ($option in $options) {
+            $required = if ($option.id -in $Added) { ' (added as a dependency)' } else { '' }
+            Write-Host ("  [x] " + $option.label + $required)
+            if ($option.PSObject.Properties['detail']) { Write-Host ('      ' + $option.detail) }
         }
     }
-    [pscustomobject]@{Enabled=$enabled;State='Pending';GitName=$name;GitEmail=$email;Languages=$languages;Components=$components;SourceHash=''}
+    Write-Host ''
 }
+
+function Read-WorkstationConfiguration([string]$CatalogPath) {
+    if (-not $CatalogPath) { $CatalogPath = Join-Path $PSScriptRoot '..\..\..\..\ansible\setup-options.json' }
+    $catalog = Get-Content -LiteralPath $CatalogPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $selection = @{}
+    $record = [pscustomobject]@{Enabled=$false;State='Pending';GitName='';GitEmail='';Languages=@();Components=@();SourceHash=''}
+    do {
+        $selection = Read-WorkstationMenu $catalog $selection
+        if ($null -eq $selection) { return $record }
+        $languages = @($catalog.languages | Where-Object { $selection.ContainsKey($_.id) } | ForEach-Object id)
+        $selectedTools = @($catalog.components | Where-Object { $selection.ContainsKey($_.id) })
+        $components = @($selectedTools | ForEach-Object id)
+        $required = @(
+            foreach ($option in $selectedTools) {
+                if ($option.PSObject.Properties['requires']) { $option.requires }
+            }
+        )
+        $added = @($required | Where-Object { $_ -notin $languages } | Select-Object -Unique)
+        $languages += $added
+        Write-WorkstationReview $catalog $languages $components $added
+        do {
+            $answer = ([string](Read-Host $catalog.menu.review_prompt)).Trim()
+        } while ($answer -notin @('', 'a', 'b', 's'))
+        if ($answer -eq 's') { return $record }
+    } while ($answer -ne 'a')
+
+    if ('dotfiles' -in $components) {
+        do { $record.GitName = (Read-Host 'Git author name').Trim() } while (-not $record.GitName -or $record.GitName -match '[\r\n]')
+        do { $record.GitEmail = (Read-Host 'Git author email').Trim() } while ($record.GitEmail -notmatch '^[^\s@]+@[^\s@]+$')
+    }
+    $record.Enabled = $true
+    $record.Languages = $languages
+    $record.Components = $components
+    return $record
+}
+
 
 function New-WorkstationBundle([string]$Path) {
     $repository=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\..'))
@@ -68,15 +152,21 @@ function New-WorkstationBundle([string]$Path) {
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
     $archive=[IO.Compression.ZipFile]::Open($Path,[IO.Compression.ZipArchiveMode]::Create)
     try{
-        foreach($name in @($files)+@('configure-workstation.py')){
+        foreach($name in @($files)+@('THIRD_PARTY_NOTICES.md','configure-workstation.py')){
             if($name -eq 'ansible/host_vars/localhost.yml'){continue}
             if($name -match '(^/|\\|(^|/)\.\.(/|$)|[\r\n])'){throw 'Invalid source archive path.'}
             $source=if($name -eq 'configure-workstation.py'){Join-Path $PSScriptRoot $name}else{Join-Path $repository $name}
             Assert-PackerPath $source
             if(-not(Test-Path -LiteralPath $source -PathType Leaf)){throw "Tracked source file is missing: $name"}
-            # These source trees contain UTF-8 configuration/program text; Linux needs LF.
-            $text=[IO.File]::ReadAllText($source).Replace([string][char]13+[char]10,[string][char]10)
-            $bytes=[Text.Encoding]::UTF8.GetBytes($text)
+            $bytes=[IO.File]::ReadAllBytes($source)
+            # Normalize UTF-8 text for Linux while retaining binary assets byte for byte.
+            try {
+                $encoding = [Text.UTF8Encoding]::new($false, $true)
+                $text = $encoding.GetString($bytes).TrimStart([char]0xFEFF)
+                if (-not $text.Contains([string][char]0)) {
+                    $bytes = $encoding.GetBytes($text.Replace("`r`n", "`n"))
+                }
+            } catch [Text.DecoderFallbackException] {}
             $entry=$archive.CreateEntry($name)
             $stream=$entry.Open()
             try{$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}

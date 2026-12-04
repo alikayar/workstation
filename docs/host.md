@@ -13,6 +13,8 @@ The host is the computer where you use the desktop app, terminal and browser. Th
 
 For Windows 11 Pro, [Windows setup](windows.md) covers host applications and [Hyper-V management](hyperv.md) covers VM creation, including the Ubuntu [network policy](hyperv.md#network-isolation) and [validation limits](hyperv.md#recovery-compatibility-and-validation). On other hosts, use the VM software or provider you already operate. For WSL 2, follow the [WSL notes](getting-started.md#wsl-2); a working WSL terminal alone does not establish an SSH connection from the desktop app.
 
+If you installed the optional Ubuntu desktop, use the [RDP tunnel instructions](getting-started.md#connect-to-the-desktop-over-ssh).
+
 ## Prepare access to Ubuntu
 
 Inside Ubuntu, create or use a non-root development account with sudo access. Enable an SSH server if the image does not already provide one; Ubuntu documents installation and key setup in its [OpenSSH guide](https://ubuntu.com/server/docs/how-to/security/openssh-server/). The default Workstation [server security baseline](security.md#ubuntu-server-baseline) installs/manages SSH and disables password access. Establish key access through the console or the existing SSH server before applying; retain a console recovery route.

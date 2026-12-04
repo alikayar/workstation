@@ -1,0 +1,10 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Id": "org.workstation.macchiato",
+    "Name": "Workstation Hollow",
+    "Description": "Hollow palette, status bar and floating application dock",
+    "License": "MIT"
+  },
+  "X-Plasma-APIVersion": "2"
+}

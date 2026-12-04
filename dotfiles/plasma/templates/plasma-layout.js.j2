@@ -1,0 +1,26 @@
+{% include 'plasma-panel-settings.js.j2' %}
+{% include 'plasma-hollow-panel.js.j2' %}
+
+// The layout is loaded by Plasma when the user has no saved desktop layout.
+const panel = new Panel();
+panel.location = "bottom";
+panel.alignment = "center";
+panel.floating = true;
+panel.lengthMode = "fit";
+panel.height = 42;
+panel.opacity = "opaque";
+
+panel.addWidget("org.kde.plasma.marginsseparator");
+const tasks = panel.addWidget("org.kde.plasma.icontasks");
+const launchers = {{ (['kitty.desktop'] + ([desktop_plasma_code] if desktop_plasma_code else []) + desktop_plasma_chrome + desktop_plasma_chatgpt + ['org.kde.dolphin.desktop', 'org.kde.kate.desktop']) | to_json }};
+tasks.currentConfigGroup = ["General"];
+tasks.writeConfig("launchers", launchers.map(function (id) { return "applications:" + id; }));
+tasks.writeConfig("iconSpacing", 0);
+panel.addWidget("org.kde.plasma.marginsseparator");
+addHollowStatusPanel(panel);
+
+for (const desktop of desktops()) {
+    desktop.wallpaperPlugin = "org.kde.image";
+    desktop.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+    desktop.writeConfig("Image", {{ desktop_plasma_wallpaper_uri | to_json }});
+}

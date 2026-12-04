@@ -4,7 +4,7 @@ Workstation installs `workstation-doctor` and `workstation-service` with the `cl
 
 ## Installation and prerequisites
 
-A normal full apply or confirmed Windows Ubuntu development selection includes these commands. To install them and their common prerequisites on a prepared workstation:
+The base scope in either setup menu and a full direct Ansible apply include these commands. To install them and their common prerequisites on a prepared workstation, run this from the Ubuntu checkout.
 
 ```sh
 ansible-playbook ansible/site.yml --tags base,cli_tools --ask-become-pass

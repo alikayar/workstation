@@ -3,4 +3,5 @@ workstation_desktop_enabled: false
 workstation_desktop_session: cinnamon
 workstation_desktop_xrdp_evdev_enabled: false
 workstation_desktop_xrdp_evdev_port: 3389
+desktop_plasma_wallpaper_uri: file:///usr/local/share/workstation/plasma/data/wallpapers/workstation-hollow/altgecit.png
 desktop_chatgpt_package_url: https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb

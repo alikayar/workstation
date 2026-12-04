@@ -59,19 +59,20 @@
     - not ansible_check_mode
     - (item.split('@', 1)[0] | lower) not in (vscode_desktop_extensions.stdout_lines | map('lower') | list)
   loop:
-    - catppuccin.catppuccin-vsc@3.19.0
     - vscode-icons-team.vscode-icons@13.0.0
     - ms-vscode-remote.remote-ssh@0.124.0
     - ms-vscode-remote.remote-ssh-edit@0.87.0
     - ms-vscode.remote-explorer@0.5.0
 
 - name: Add missing desktop VS Code preferences
+  when: workstation_dotfiles_enabled | bool
   become: false
   ansible.builtin.command:
     argv: >-
       {{ ['/usr/bin/python3', role_path ~ '/files/merge-settings.py',
           workstation_home ~ '/.config/Code/User/settings.json',
-          (playbook_dir | dirname) ~ '/dotfiles/vscode/desktop-settings.json']
+          (playbook_dir | dirname) ~ '/dotfiles/vscode/desktop-settings.json',
+          '--shared', (playbook_dir | dirname) ~ '/dotfiles/vscode/shared-settings.json', '--desktop']
          + (['--check'] if ansible_check_mode else []) }}
   check_mode: false
   register: vscode_desktop_settings

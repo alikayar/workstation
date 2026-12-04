@@ -1,8 +1,11 @@
 workstation_user: "{{ lookup('env', 'USER') }}"
 workstation_home: "{{ lookup('env', 'HOME') }}"
 
-# Direct Ansible applies include all runtimes unless explicitly narrowed.
-workstation_languages: [node, python, go, bun, php]
+workstation_dotfiles_enabled: false
+
+# Direct playbook runs include the catalog's languages unless explicitly narrowed.
+workstation_setup_catalog: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/setup-options.json') | from_json }}"
+workstation_languages: "{{ workstation_setup_catalog.languages | map(attribute='id') | list }}"
 
 # The server access/security baseline is part of the default Ubuntu setup.
 workstation_security_enabled: true

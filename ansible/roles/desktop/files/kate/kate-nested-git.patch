@@ -1,0 +1,264 @@
+--- a/addons/project/gitwidget.h
++++ b/addons/project/gitwidget.h
+@@ -12,6 +12,7 @@
+ 
+ #include "git/gitstatus.h"
+ 
++class QComboBox;
+ class QTreeView;
+ class QStringListModel;
+ class GitStatusModel;
+@@ -122,6 +123,11 @@
+     using CancelHandle = QPointer<QProcess>;
+     CancelHandle m_cancelHandle;
+ 
++    QComboBox *m_repoPicker = nullptr;
++    QString m_discoveryRoot;
++    quint64 m_discoveryRequest = 0;
++    void discoverRepositories(const QString &base);
++    void useRepository(const QString &path);
+     void setDotGitPath();
+     void setSubmodulesPaths();
+     void setActiveGitDir();
+@@ -166,5 +172,6 @@
+     void treeViewDoubleClicked(const QModelIndex &idx);
+ 
+ Q_SIGNALS:
++    void repositoryChanged();
+     void statusUpdated(const GitUtils::GitParsedStatus &status);
+ };
+--- a/addons/project/gitwidget.cpp
++++ b/addons/project/gitwidget.cpp
+@@ -25,6 +25,8 @@
+ #include <gitprocess.h>
+ 
+ #include <KColorScheme>
++#include <QComboBox>
++#include <QSignalBlocker>
+ #include <QContextMenuEvent>
+ #include <QDialog>
+ #include <QDir>
+@@ -237,9 +239,8 @@
+     QMetaObject::invokeMethod(
+         this,
+         [this] {
+-            m_activeGitDirPath = m_pluginView->projectBaseDir();
+-            if (!m_activeGitDirPath.endsWith(u"/")) {
+-                m_activeGitDirPath.append(u"/");
++            if (!m_initialized) {
++                setDotGitPath();
+             }
+ 
+             connect(m_gitStatusWatcher, &QFutureWatcher<GitUtils::GitParsedStatus>::finished, this, &GitWidget::parseStatusReady);
+@@ -268,8 +269,6 @@
+     }
+     m_initialized = true;
+ 
+-    setDotGitPath();
+-
+     m_treeView = new GitWidgetTreeView(this);
+     auto ac = m_pluginView->actionCollection();
+ 
+@@ -409,7 +408,20 @@
+ 
+     // This Widget's layout
+     setLayout(new QVBoxLayout);
++    m_repoPicker = new QComboBox(this);
++    m_repoPicker->setAccessibleName(i18n("Repository"));
++    m_repoPicker->hide();
++    connect(m_repoPicker, &QComboBox::activated, this, [this](int index) {
++        if (!m_repoPicker->itemData(index).isValid()) {
++            discoverRepositories(m_discoveryRoot);
++            return;
++        }
++        useRepository(m_repoPicker->itemData(index).toString());
++        updateStatus();
++    });
++    this->layout()->addWidget(m_repoPicker);
+     this->layout()->addWidget(m_stackWidget);
++    setDotGitPath();
+     this->layout()->setContentsMargins(0, 0, 0, 0);
+ 
+     connect(m_mainWin, &KTextEditor::MainWindow::viewChanged, this, &GitWidget::setActiveGitDir);
+@@ -437,29 +449,98 @@
+ void GitWidget::setDotGitPath()
+ {
+     const QString baseDir = m_pluginView->projectBaseDir();
+-    if (baseDir.isEmpty()) {
++    const auto repo = baseDir.isEmpty() ? std::optional<QString>{} : getRepoBasePath(baseDir);
++    if (repo || baseDir.isEmpty()) {
++        ++m_discoveryRequest;
++        m_discoveryRoot.clear();
++        if (m_repoPicker) {
++            m_repoPicker->hide();
++        }
++        useRepository(repo.value_or(QString{}));
+         return;
+     }
+ 
+-    const auto dotGitPath = getRepoBasePath(baseDir);
+-    if (!dotGitPath.has_value()) {
+-        QTimer::singleShot(1, this, [this, baseDir] {
+-            sendMessage(i18n("Failed to find .git directory for '%1', things may not work correctly", baseDir), false);
+-        });
+-        m_topLevelGitPath = baseDir;
+-        return;
++    if (m_repoPicker && m_discoveryRoot != baseDir) {
++        useRepository({});
++        discoverRepositories(baseDir);
+     }
++}
+ 
+-    m_topLevelGitPath = dotGitPath.value();
+-    m_activeGitDirPath = m_topLevelGitPath;
+-
+-    m_gitIndexFilePath = repoIndexFile(m_topLevelGitPath).value_or(QString{});
+-
+-    QMetaObject::invokeMethod(this, &GitWidget::setSubmodulesPaths, Qt::QueuedConnection);
++void GitWidget::discoverRepositories(const QString &base)
++{
++    m_discoveryRoot = base;
++    const auto request = ++m_discoveryRequest;
++    auto *watcher = new QFutureWatcher<QStringList>(this);
++    connect(watcher, &QFutureWatcher<QStringList>::finished, this, [this, watcher, request, base] {
++        watcher->deleteLater();
++        if (request != m_discoveryRequest) {
++            return;
++        }
++        const auto roots = watcher->result();
++        QSignalBlocker blocker(m_repoPicker);
++        m_repoPicker->clear();
++        for (const auto &path : roots) {
++            m_repoPicker->addItem(QDir(base).relativeFilePath(path), path);
++        }
++        const int index = roots.indexOf(m_topLevelGitPath);
++        m_repoPicker->setCurrentIndex(index < 0 && !roots.isEmpty() ? 0 : index);
++        if (roots.isEmpty()) {
++            m_repoPicker->addItem(i18n("Search for Git repositories"));
++        }
++        m_repoPicker->setVisible(roots.size() != 1);
++        useRepository(m_repoPicker->currentData().toString());
++        updateStatus();
++    });
++    watcher->setFuture(QtConcurrent::run([base] {
++        QStringList roots;
++        QStringList pending;
++        if (!QDir(base).isRoot()) {
++            pending.append(base);
++        }
++        while (!pending.isEmpty()) {
++            const QDir dir(pending.takeLast());
++            if (dir.exists(QStringLiteral(".git"))) {
++                if (auto root = getRepoBasePath(dir.absolutePath())) {
++                    roots.append(*root);
++                }
++                continue;
++            }
++            const auto children = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
++            for (const auto &child : children) {
++                pending.append(child.absoluteFilePath());
++            }
++        }
++        roots.removeDuplicates();
++        roots.sort();
++        return roots;
++    }));
++}
++
++void GitWidget::useRepository(const QString &path)
++{
++    const bool changed = path != m_topLevelGitPath;
++    m_mainView->setEnabled(!path.isEmpty());
++    if (changed && m_model) {
++        m_model->setStatusItems({});
++    }
++    m_submodulePaths.clear();
++    m_topLevelGitPath = path;
++    m_activeGitDirPath = path;
++    m_gitIndexFilePath.clear();
++    if (!path.isEmpty()) {
++        m_gitIndexFilePath = repoIndexFile(path).value_or(QString{});
++        QMetaObject::invokeMethod(this, &GitWidget::setSubmodulesPaths, Qt::QueuedConnection);
++    }
++    if (changed) {
++        Q_EMIT repositoryChanged();
++    }
+ }
+ 
+ void GitWidget::setSubmodulesPaths()
+ {
++    if (m_activeGitDirPath.isEmpty()) {
++        return;
++    }
+     // git submodule foreach --recursive -q git rev-parse --show-toplevel
+     QStringList args{QStringLiteral("submodule"),
+                      QStringLiteral("foreach"),
+@@ -471,6 +552,10 @@
+     auto git = gitp(args);
+     startHostProcess(*git, QProcess::ReadOnly);
+     connect(git, &QProcess::finished, this, [this, git](int exitCode, QProcess::ExitStatus es) {
++        if (git->workingDirectory() != m_topLevelGitPath) {
++            git->deleteLater();
++            return;
++        }
+         if (es != QProcess::NormalExit || exitCode != 0) {
+             // no error on status failure
+             sendMessage(QString::fromUtf8(git->readAllStandardError()), true);
+@@ -599,6 +684,12 @@
+ 
+ void GitWidget::slotUpdateStatus()
+ {
++    if (m_activeGitDirPath.isEmpty()) {
++        if (m_refreshButton) {
++            m_refreshButton->setBusy(false);
++        }
++        return;
++    }
+     const auto args = QStringList{QStringLiteral("status"), QStringLiteral("-z"), QStringLiteral("-u")};
+ 
+     auto git = gitp(args);
+@@ -607,6 +698,10 @@
+             // no error on status failure
+             // sendMessage(QString::fromUtf8(git->readAllStandardError()), true);
+         } else {
++            if (git->workingDirectory() != m_activeGitDirPath) {
++                git->deleteLater();
++                return;
++            }
+             auto future = QtConcurrent::run(GitUtils::parseStatus, git->readAllStandardOutput(), m_activeGitDirPath);
+             m_gitStatusWatcher->setFuture(future);
+         }
+@@ -771,7 +866,7 @@
+         } else {
+             DiffParams d;
+             d.srcFile = file;
+-            d.workingDir = m_activeGitDirPath;
++            d.workingDir = git->workingDirectory();
+             d.arguments = args;
+             d.flags.setFlag(DiffParams::Flag::ShowStage, !staged);
+             d.flags.setFlag(DiffParams::Flag::ShowUnstage, staged);
+@@ -925,6 +1020,9 @@
+ void GitWidget::parseStatusReady()
+ {
+     const GitUtils::GitParsedStatus status = m_gitStatusWatcher->result();
++    if (status.gitRepo != m_activeGitDirPath) {
++        return;
++    }
+     Q_EMIT statusUpdated(status);
+     if (!m_initialized) {
+         return;
+@@ -1050,7 +1148,13 @@
+ void GitWidget::buildMenu(KActionCollection *ac)
+ {
+     m_gitMenu = new QMenu(this);
+-    auto a = ac->addAction(QStringLiteral("vcs_status_refresh"), this, &GitWidget::updateStatus);
++    auto a = ac->addAction(QStringLiteral("vcs_status_refresh"), this, [this] {
++        if (!m_discoveryRoot.isEmpty()) {
++            discoverRepositories(m_discoveryRoot);
++        } else {
++            updateStatus();
++        }
++    });
+     a->setText(i18n("Refresh"));
+     a->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
+     m_gitMenu->addAction(a);

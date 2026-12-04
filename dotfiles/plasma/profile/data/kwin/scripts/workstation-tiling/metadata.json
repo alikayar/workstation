@@ -1,0 +1,10 @@
+{
+  "KPackageStructure": "KWin/Script",
+  "KPlugin": {
+    "Id": "workstation-tiling",
+    "Name": "Workstation tiling",
+    "Description": "Seed a 65/35 split when the current display still has the default tiles",
+    "License": "MIT"
+  },
+  "X-Plasma-API": "javascript"
+}

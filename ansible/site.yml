@@ -34,6 +34,9 @@
       tags: [docker, containers]
     - role: agent_tools
       tags: [agent_tools]
+    - role: tailscale
+      when: workstation_tailscale_enabled | bool
+      tags: [tailscale]
     - role: desktop
       when: workstation_desktop_enabled | bool
       tags: [desktop]

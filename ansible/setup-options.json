@@ -1,0 +1,51 @@
+{
+  "base_tags": ["base", "security", "shell", "git", "mise", "cli_tools"],
+  "menu": {
+    "title": "Workstation setup",
+    "instructions": "Choose optional languages and tools. Base setup is included.",
+    "navigation": "↑/↓ Move   Space Select or deselect   Enter Review only",
+    "exit_keys": "Esc Skip Workstation   Ctrl+C Cancel command",
+    "number_prompt": "Type item numbers (e.g. 1, 6). Enter reviews, - clears, S skips",
+    "review_title": "Review Workstation setup",
+    "review_prompt": "A Apply setup   B Edit selections   S Skip Workstation [B]"
+  },
+  "languages": [
+    {"id": "node", "label": "Node.js"},
+    {"id": "python", "label": "Python"},
+    {"id": "go", "label": "Go"},
+    {"id": "bun", "label": "Bun"},
+    {"id": "php", "label": "PHP + Composer"}
+  ],
+  "components": [
+    {"id": "dotfiles", "label": "Ubuntu dotfiles", "tags": [], "setting": "workstation_dotfiles_enabled",
+     "detail": "Apply personal settings for selected tools and the Workstation desktop appearance."},
+    {
+      "id": "codex", "label": "Codex", "tags": ["codex"],
+      "requires": ["node", "python"],
+      "detail": "Installs Codex. With Ubuntu dotfiles selected, also applies the Workstation Codex config, instructions and rules."
+    },
+    {
+      "id": "docker", "label": "Docker", "tags": ["docker"],
+      "detail": "The Docker group grants root-equivalent access."
+    },
+    {"id": "vscode", "label": "VS Code Remote SSH settings (with dotfiles)", "tags": ["vscode"]},
+    {
+      "id": "browser", "label": "Chrome for Testing", "tags": ["chrome"],
+      "architectures": ["x86_64"],
+      "setting": "agent_tools_browser_enabled",
+      "detail": "Installs Chrome and its AppArmor policy. Adds DevTools to Codex when selected."
+    },
+    {"id": "graphify", "label": "Graphify repository indexing", "tags": ["graphify"]},
+    {
+      "id": "desktop", "label": "Ubuntu desktop + xrdp", "tags": ["desktop"],
+      "architectures": ["x86_64"],
+      "setting": "workstation_desktop_enabled",
+      "detail": "Installs the selected desktop profile, xrdp and ChatGPT Desktop on supported Ubuntu x86_64 VMs."
+    },
+    {
+      "id": "tailscale", "label": "Tailscale", "tags": ["tailscale"],
+      "setting": "workstation_tailscale_enabled",
+      "detail": "Installs and starts the daemon. Tailnet sign-in and access rules are configured separately."
+    }
+  ]
+}

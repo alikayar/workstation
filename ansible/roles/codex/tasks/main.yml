@@ -40,48 +40,51 @@
     path: "{{ codex_installer_path }}"
     state: absent
 
-- name: Ensure the Codex configuration directories exist
-  become: false
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: directory
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-    mode: "{{ item.mode }}"
-  loop:
-    - path: "{{ codex_config_dir }}"
-      mode: '0700'
-    - path: "{{ codex_config_dir }}/rules"
-      mode: '0700'
+- name: Apply the Workstation Codex profile
+  when: workstation_dotfiles_enabled | bool
+  block:
+    - name: Ensure the Codex configuration directories exist
+      become: false
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ workstation_user }}"
+        group: "{{ workstation_user }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - path: "{{ codex_config_dir }}"
+          mode: '0700'
+        - path: "{{ codex_config_dir }}/rules"
+          mode: '0700'
 
-- name: Install the Codex configuration
-  become: false
-  ansible.builtin.template:
-    src: "{{ codex_config_src }}"
-    dest: "{{ codex_config_dir }}/config.toml"
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-    mode: '0600'
-  tags: [codex_config]
+    - name: Install the Codex configuration
+      become: false
+      ansible.builtin.template:
+        src: "{{ codex_config_src }}"
+        dest: "{{ codex_config_dir }}/config.toml"
+        owner: "{{ workstation_user }}"
+        group: "{{ workstation_user }}"
+        mode: '0600'
+      tags: [codex_config]
 
-- name: Install the Codex global instructions
-  become: false
-  ansible.builtin.copy:
-    src: "{{ codex_agents_src }}"
-    dest: "{{ codex_config_dir }}/AGENTS.md"
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-    mode: '0644'
+    - name: Install the Codex global instructions
+      become: false
+      ansible.builtin.copy:
+        src: "{{ codex_agents_src }}"
+        dest: "{{ codex_config_dir }}/AGENTS.md"
+        owner: "{{ workstation_user }}"
+        group: "{{ workstation_user }}"
+        mode: '0644'
 
-- name: Install the Codex command rules
-  become: false
-  ansible.builtin.copy:
-    src: "{{ codex_rules_src }}"
-    dest: "{{ codex_config_dir }}/rules/default.rules"
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-    mode: '0644'
+    - name: Install the Codex command rules
+      become: false
+      ansible.builtin.copy:
+        src: "{{ codex_rules_src }}"
+        dest: "{{ codex_config_dir }}/rules/default.rules"
+        owner: "{{ workstation_user }}"
+        group: "{{ workstation_user }}"
+        mode: '0644'
 
-- name: Configure user-level Codex plugins
-  ansible.builtin.import_tasks: plugins.yml
-  tags: [codex_plugins]
+    - name: Configure user-level Codex plugins
+      ansible.builtin.import_tasks: plugins.yml
+      tags: [codex_plugins]

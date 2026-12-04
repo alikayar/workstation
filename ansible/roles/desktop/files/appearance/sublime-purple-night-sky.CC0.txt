@@ -1,7 +1,0 @@
-Sublime Purple Night Sky by Vincentiu Solomon.
-Distributed under CC0 1.0 Universal.
-
-Source and license: https://commons.wikimedia.org/wiki/File:Sublime_purple_night_sky_(Unsplash).jpg
-Dedication: https://creativecommons.org/publicdomain/zero/1.0/
-
-The bundled JPEG is Wikimedia Commons' 1920-pixel-wide rendition.

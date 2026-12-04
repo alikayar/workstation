@@ -155,6 +155,18 @@ function Test-VSCodeSettingEqual($Left, $Right) {
     $proposed = ConvertTo-Json -InputObject $Right -Depth 100 -Compress
     return $existing -ceq $proposed
 }
+function Get-WorkstationVSCodeDefaults {
+    $defaults = Read-Settings ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'settings.json')))
+    $sharedPath = Join-Path $PSScriptRoot '..\..\..\dotfiles\vscode\shared-settings.json'
+    $shared = Read-Settings ([IO.File]::ReadAllText($sharedPath))
+    foreach ($group in @('common', 'editor')) {
+        if ($shared[$group] -isnot [Collections.IDictionary]) { throw "Missing VS Code defaults section: $group" }
+        foreach ($key in $shared[$group].Keys) {
+            if (-not $defaults.Contains($key)) { $defaults[$key] = $shared[$group][$key] }
+        }
+    }
+    return $defaults
+}
 function Confirm-VSCodeOverride([string]$Key, $Existing, $Proposed) {
     Write-Warning "VS Code setting conflict: $Key"
     Write-Host ('Current:  ' + (ConvertTo-Json -InputObject $Existing -Depth 100 -Compress))
@@ -192,8 +204,9 @@ function Get-VSCodeExtensions([string]$CodePath) {
 function Install-WorkstationAppearance {
     param([string]$ExtensionsRoot = (Join-Path $HOME '.vscode\extensions'))
     $source = Join-Path $PSScriptRoot 'appearance'
+    $notices = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\THIRD_PARTY_NOTICES.md'))
     # Refuse linked ancestors as well as linked package contents before copying.
-    foreach ($root in @($source, $extensionsRoot)) {
+    foreach ($root in @($source, $notices, $extensionsRoot)) {
         $cursor = $root
         while ($cursor) {
             if ((Test-Path -LiteralPath $cursor) -and ((Get-Item -LiteralPath $cursor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -215,7 +228,13 @@ function Install-WorkstationAppearance {
     foreach ($key in @('main', 'browser', 'scripts', 'dependencies', 'extensionDependencies', 'extensionPack', 'activationEvents')) {
         if ($manifest.Contains($key)) { throw "Static appearance must not declare $key." }
     }
-    $files = @($items | Where-Object { -not $_.PSIsContainer })
+    if (-not (Test-Path -LiteralPath $notices -PathType Leaf)) {
+        throw 'Third-party notices are missing from the Workstation checkout.'
+    }
+    $files = [ordered]@{ 'LICENSE.txt' = $notices }
+    foreach ($file in $items | Where-Object { -not $_.PSIsContainer }) {
+        $files.Add($file.FullName.Substring($source.Length + 1), $file.FullName)
+    }
     $destination = Join-Path $extensionsRoot ('workstation-local.appearance-' + $manifest['version'])
     if (Test-Path -LiteralPath $destination) {
         $existing = Get-Item -LiteralPath $destination -Force
@@ -227,11 +246,10 @@ function Install-WorkstationAppearance {
             @($installedItems | Where-Object { -not $_.PSIsContainer }).Count -ne $files.Count) {
             throw 'Existing appearance contents differ; retained for review.'
         }
-        foreach ($file in $files) {
-            $relative = $file.FullName.Substring($source.Length + 1)
+        foreach ($relative in $files.Keys) {
             $target = Join-Path $destination $relative
             if (-not (Test-Path -LiteralPath $target -PathType Leaf) -or
-                (Get-FileHash -LiteralPath $target).Hash -cne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+                (Get-FileHash -LiteralPath $target).Hash -cne (Get-FileHash -LiteralPath $files[$relative]).Hash) {
                 throw 'Existing appearance contents differ; retain them and bump the bundled version for a deliberate update.'
             }
         }
@@ -242,10 +260,10 @@ function Install-WorkstationAppearance {
     $staging = Join-Path $extensionsRoot ('.workstation-appearance-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $staging | Out-Null
     try {
-        foreach ($file in $files) {
-            $target = Join-Path $staging $file.FullName.Substring($source.Length + 1)
+        foreach ($relative in $files.Keys) {
+            $target = Join-Path $staging $relative
             New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-            Copy-Item -LiteralPath $file.FullName -Destination $target
+            Copy-Item -LiteralPath $files[$relative] -Destination $target
         }
         # Directory.Move refuses a destination created concurrently; never overwrite it.
         [IO.Directory]::Move($staging, $destination)
@@ -292,7 +310,7 @@ $original = if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllText($path) } 
 $current = if ($null -ne $original) { Read-Settings $original } else { [ordered]@{} }
 if ($current -isnot [Collections.IDictionary]) { throw 'VS Code settings must be an object.' }
 $before = ConvertTo-Json -InputObject $current -Depth 100
-$defaults = Read-Settings ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'settings.json')))
+$defaults = Get-WorkstationVSCodeDefaults
 if ($installExtensions) {
     $defaults['workbench.colorTheme'] = 'Workstation Macchiato'
     $defaults['workbench.iconTheme'] = 'workstation-icons'

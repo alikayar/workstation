@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=inode/directory;
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+Actions=openInKitty;
+
+[Desktop Action openInKitty]
+Name=Open in Kitty
+Icon=kitty
+Exec=kitty --directory %f

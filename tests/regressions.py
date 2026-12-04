@@ -224,6 +224,7 @@ class Regressions(WorkstationContracts, unittest.TestCase):
             (['node', 'python'], ['codex'], {'codex'}),
             ([], ['graphify'], {'graphify'}),
             ([], ['desktop'], {'desktop'}),
+            ([], ['tailscale'], {'tailscale'}),
             (['node', 'python', 'go', 'bun', 'php'],
              ['codex', 'docker', 'vscode', 'browser', 'graphify', 'desktop'],
              {'codex', 'docker', 'vscode', 'chrome', 'graphify', 'desktop'}),
@@ -237,6 +238,7 @@ class Regressions(WorkstationContracts, unittest.TestCase):
                 self.assertEqual(len(tags), len(set(tags)))
                 self.assertEqual(settings['agent_tools_browser_enabled'], 'browser' in components)
                 self.assertEqual(settings['workstation_desktop_enabled'], 'desktop' in components)
+                self.assertEqual(settings['workstation_tailscale_enabled'], 'tailscale' in components)
                 self.assertNotIn('components', settings)
         for overrides in [
             {'languages': ['unknown']}, {'languages': 'python'}, {'components': ['unknown']},

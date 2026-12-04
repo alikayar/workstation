@@ -36,9 +36,10 @@ function Read-ConfigEdits($Scenario) {
     return $requests[0]['params']['edits']
 }
 function New-AppearanceFixture([string]$Directory) {
-    $relative = (Split-Path -Leaf $Directory) + '\appearance-source'
+    $relative = (Split-Path -Leaf $Directory) + '\host\windows\vscode'
     $library = Export-TestFunctions 'host/windows/vscode/Install-VSCode.ps1' $relative
     $source = Join-Path (Split-Path -Parent $library) 'appearance'
+    Write-Fixture (Join-Path $Directory 'THIRD_PARTY_NOTICES.md') 'Fixture third-party notices.'
     Write-Fixture (Join-Path $source 'package.json') '{"publisher":"workstation-local","name":"appearance","version":"0.0.1"}'
     Write-Fixture (Join-Path $source 'theme.json') '{"colors":{"editor.background":"#123456"}}'
     return @{ Library=$library; Source=$source; Extensions=(Join-Path $Directory 'extensions'); Destination=(Join-Path $Directory 'extensions\workstation-local.appearance-0.0.1') }
@@ -52,70 +53,57 @@ Add-Case 'Resource limits reject malformed and overflowing values' {
         $null = Assert-Throws { ConvertTo-WorkstationResource 'RAM' $value 2 64 } 'integer between'
     }
 }
-Add-Case 'Selection supports names, numbers, deduplication and invalid-input retry' {
+function Test-WorkstationMenuTerminal([int]$Rows) { return $false }
+$script:WorkstationCatalog = Join-Path $Repository 'ansible/setup-options.json'
+
+Add-Case 'Numbered setup retries invalid choices and adds required runtimes' {
     param($directory)
-    Set-Answers @('invalid', '1,browser,2')
-    Assert-Equal @(Read-WorkstationSelection 'Fixture' @('codex','browser') @('Codex','Chrome')) @('codex','browser')
-    Assert-Equal $Answers.Count 0
-}
-Add-Case 'Selection defaults to all and accepts an explicit none' {
-    param($directory)
-    foreach ($answer in @('', 'all')) {
-        Set-Answers @($answer)
-        Assert-Equal @(Read-WorkstationSelection 'Fixture' @('node','python') @('Node','Python')) @('node','python')
-        Assert-Equal $Answers.Count 0
-    }
-    Set-Answers @('none')
-    Assert-Equal @(Read-WorkstationSelection 'Fixture' @('node') @('Node')) @()
-    Assert-Equal $Answers.Count 0
-}
-Add-Case 'Declined provisioning asks no identity questions' {
-    param($directory)
-    Set-Answers @('none')
-    $result = Read-WorkstationConfiguration
-    Assert-True (-not $result.Enabled)
-    Assert-Equal $result.GitName ''
-    Assert-Equal $Answers.Count 0
-}
-Add-Case 'Enter selects all tools and accepts the displayed scope' {
-    param($directory)
-    Set-Answers @('', '', '', 'Fixture User', 'fixture@example.invalid')
-    $result = Read-WorkstationConfiguration
+    Set-Answers @('invalid', '6,9,6', '', 'a', 'Fixture User', 'fixture@example.invalid')
+    $result = Read-WorkstationConfiguration -CatalogPath $WorkstationCatalog
     Assert-True $result.Enabled
-    Assert-Equal @($result.Languages | Sort-Object) @('bun','go','node','php','python')
-    Assert-Equal @($result.Components | Sort-Object) @('browser','codex','desktop','docker','graphify','vscode')
+    Assert-Equal $result.Languages @('node','python')
+    Assert-Equal $result.Components @('codex','browser')
+    Assert-Equal $Answers.Count 0
+}
+Add-Case 'Default selections are empty and Enter at review returns to the checklist' {
+    param($directory)
+    Set-Answers @('', '', '', 'a', 'Fixture User', 'fixture@example.invalid')
+    $result = Read-WorkstationConfiguration -CatalogPath $WorkstationCatalog
+    Assert-True $result.Enabled
+    Assert-Equal $result.Languages @()
+    Assert-Equal $result.Components @()
     Assert-Equal $result.GitName 'Fixture User'
     Assert-Equal $result.GitEmail 'fixture@example.invalid'
     Assert-Equal $Answers.Count 0
 }
-Add-Case 'Declining the displayed scope skips provisioning and identity questions' {
+Add-Case 'Skipping from the list asks no review or Git questions' {
     param($directory)
-    Set-Answers @('', '', 'n')
-    $result = Read-WorkstationConfiguration
+    Set-Answers @('s')
+    $result = Read-WorkstationConfiguration -CatalogPath $WorkstationCatalog
     Assert-True (-not $result.Enabled)
     Assert-Equal $result.GitName ''
+    Assert-Equal $Answers.Count 0
+}
+Add-Case 'Declining the review asks no Git questions' {
+    param($directory)
+    Set-Answers @('', 's')
+    $result = Read-WorkstationConfiguration -CatalogPath $WorkstationCatalog
+    Assert-True (-not $result.Enabled)
     Assert-Equal $result.GitEmail ''
     Assert-Equal $Answers.Count 0
 }
-Add-Case 'Custom Codex and browser scope includes required runtimes and can omit the desktop' {
+Add-Case 'Tailscale selection survives review and can also be cleared' {
     param($directory)
-    Set-Answers @('custom', 'none', 'codex', 'browser', 'n', 'y', 'Fixture User', 'fixture@example.invalid')
-    $result = Read-WorkstationConfiguration
-    Assert-True $result.Enabled
-    Assert-Equal @($result.Languages | Sort-Object) @('node','python')
-    Assert-Equal @($result.Components | Sort-Object) @('browser','codex')
-    Assert-Equal $result.GitName 'Fixture User'
-    Assert-Equal $Answers.Count 0
+    foreach ($fixture in @(@{Edits=@('-','');Tools=@()}, @{Edits=@('');Tools=@('tailscale')})) {
+        Set-Answers (@('12', '', 'b') + $fixture.Edits + @('a', 'Fixture User', 'fixture@example.invalid'))
+        $result = Read-WorkstationConfiguration -CatalogPath $WorkstationCatalog
+        Assert-True $result.Enabled
+        Assert-Equal $result.Languages @()
+        Assert-Equal $result.Components $fixture.Tools
+        Assert-Equal $Answers.Count 0
+    }
 }
-Add-Case 'Explicitly enabled provisioning defaults to all in each domain' {
-    param($directory)
-    Set-Answers @('', '', '', '', 'y', 'Fixture User', 'fixture@example.invalid')
-    $result = Read-WorkstationConfiguration -Enable
-    Assert-True $result.Enabled
-    Assert-Equal @($result.Languages | Sort-Object) @('bun','go','node','php','python')
-    Assert-Equal @($result.Components | Sort-Object) @('browser','codex','desktop','docker','graphify','vscode')
-    Assert-Equal $Answers.Count 0
-}
+
 Add-Case 'Host JSONC parser preserves URLs, dates, arrays and quoted comment tokens' {
     param($directory)
     $value = Read-Settings '{/* comment */"url":"https://example.invalid/a//b","date":"2026-11-16","quoted":"/*literal*/,}","items":[true,2,],}'
@@ -146,6 +134,8 @@ Add-Case 'Static appearance install is idempotent and rejects modified installed
     . $fixture.Library
     Install-WorkstationAppearance -ExtensionsRoot $fixture.Extensions
     $installed = Join-Path $fixture.Destination 'theme.json'
+    $installedNotices = Join-Path $fixture.Destination 'LICENSE.txt'
+    Assert-Equal ([IO.File]::ReadAllText($installedNotices)) 'Fixture third-party notices.'
     $expected = (Get-FileHash -LiteralPath $installed).Hash
     Install-WorkstationAppearance -ExtensionsRoot $fixture.Extensions
     Assert-Equal (Get-FileHash -LiteralPath $installed).Hash $expected

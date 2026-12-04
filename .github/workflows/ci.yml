@@ -99,12 +99,12 @@ jobs:
       - name: Set test Git identity
         run: cp ansible/host_vars/localhost.example.yml ansible/host_vars/localhost.yml
       - name: Apply workstation configuration
-        run: ansible-playbook ansible/site.yml
+        run: ansible-playbook ansible/site.yml -e workstation_dotfiles_enabled=true
       - name: Verify idempotency
         shell: bash
         run: |
           set -o pipefail
-          ansible-playbook ansible/site.yml | tee "${RUNNER_TEMP}/workstation-second-run.log"
+          ansible-playbook ansible/site.yml -e workstation_dotfiles_enabled=true | tee "${RUNNER_TEMP}/workstation-second-run.log"
           grep -Eq '^localhost[[:space:]]*:[[:space:]]+ok=[0-9]+[[:space:]]+changed=0([[:space:]]|$)' "${RUNNER_TEMP}/workstation-second-run.log"
 
       - name: Exercise isolated installation regressions

@@ -10,6 +10,12 @@ Use this guide when changing the workstation definition or reviewing a dependenc
 - Optional Python tools live in separate versioned environments. Top-level packages are pinned; transitive dependencies are not locked. Old environments are retained until deliberately removed, since another process may still use them.
 - Chrome for Testing uses an explicit version and SHA256 pin. Chrome DevTools MCP uses a pinned npm package through the workstation Node runtime; APT browser libraries follow Ubuntu updates.
 
+### Kate on Plasma
+
+The desktop role installs Ubuntu Kate and replaces its project plugin with the Workstation build for Kate 25.12.3 on Ubuntu 26.04 amd64. APT can replace the plugin during a Kate upgrade. Review a changed package before reapplying the desktop role. Reinstalling the Ubuntu Kate package restores the distribution plugin.
+
+The patch and build recipe live in `ansible/roles/desktop/files/kate/`. To prepare an update, review the upstream source version and checksum in the Dockerfile, then build from that directory with `docker buildx build --platform linux/amd64 --output type=local,dest=./out .`. Install the reviewed output as `kateprojectplugin.so` in the source directory and update the stock and Workstation SHA-256 values in `tasks/kate.yml`. Before adopting an update, compare the parent-folder and direct-repository Git panels and try switching between sibling repositories.
+
 ## Dependency update proposals
 
 [renovate.json](../renovate.json) configures the hosted Renovate GitHub App. After this configuration is merged, install or configure [Renovate](https://github.com/apps/renovate) for `alikayar/workstation` only and complete its onboarding if offered. No workstation service, repository token or self-hosted workflow is required. The repository file alone does not grant the app access or start the bot.
@@ -63,7 +69,7 @@ git diff --stat PREVIOUS_COMMIT..HEAD
 git diff PREVIOUS_COMMIT..HEAD -- ansible dotfiles
 ```
 
-Choose the relevant scope rather than applying everything for a documentation-only update:
+Documentation-only changes need no provisioning. To choose a fresh scope on an existing Ubuntu machine, use the [interactive setup and preview](getting-started.md#interactive-setup). On Windows, [`wvm configure NAME`](hyperv.md#recovery-compatibility-and-validation) replays the saved bundle when one exists. For a known component update, use the matching Ansible tag.
 
 | Changed component | Apply tag | State it manages |
 | --- | --- | --- |
@@ -74,6 +80,8 @@ Choose the relevant scope rather than applying everything for a documentation-on
 | All Codex defaults | `codex` | Also replaces global AGENTS and command rules and manages the pinned plugin. |
 | Chrome/Graphify | `chrome`, `graphify` | Managed Chrome or repository indexer; Chrome setup may change libraries/AppArmor policy. |
 | Docker | `docker` | Repository, packages, service and optional Docker-group membership. |
+| Desktop/xrdp | `desktop` | [Desktop profile and listener](getting-started.md#add-an-ubuntu-desktop). Requires the desktop enable flag. |
+| Tailscale | `tailscale` | [Optional package and daemon](getting-started.md#install-tailscale-on-a-vm). Requires the Tailscale enable flag. |
 
 On a prepared VM, preview then apply the chosen tag; this example updates Chrome and the managed Codex integration:
 

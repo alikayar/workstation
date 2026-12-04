@@ -6,7 +6,7 @@ Workstation prepares an Ubuntu development environment and, optionally, a Window
 
 | Starting point | Next action | Completion evidence |
 | --- | --- | --- |
-| Existing Ubuntu VM | [Prepare SSH](host.md#prepare-access-to-ubuntu), then [apply Ubuntu setup](getting-started.md) inside the VM | Ansible finishes; a new SSH session uses the intended user and shell |
+| Existing Ubuntu VM | [Prepare SSH](host.md#prepare-access-to-ubuntu), then [install prerequisites and choose the setup scope](getting-started.md) inside the VM | Ansible finishes and a new SSH session uses the intended user and shell |
 | Windows 11 Pro, no VM yet | [Install wvm](windows.md#the-wvm-command), then [create Ubuntu](hyperv.md#create-a-vm) | Account setup completes, the host SSH alias works, and the selected development setup finishes |
 | WSL 2 | Read [WSL prerequisites](getting-started.md#wsl-2), then choose native Docker or Desktop integration | The selected roles finish inside the intended distribution |
 | Configured workstation | [Connect the app and open a VM project](host.md#prepare-the-vm-and-connect-the-app) | The selected project path and command execution are inside Ubuntu |
@@ -25,7 +25,9 @@ Workstation prepares an Ubuntu development environment and, optionally, a Window
 | Chrome interaction, screenshots, audits, tracing and cleanup | [Browser workflow](browser.md) |
 | Codex configuration ownership, instructions and draw.io plugin | [Codex](codex.md) |
 | Managed MCP integrations and project-specific integration ownership | [MCP](mcp.md) |
-| Host/remote editor settings and bundled static appearance | [VS Code](vscode.md) |
+| Host, Remote-SSH server and Ubuntu desktop editor settings | [VS Code](vscode.md) |
+| Cinnamon, Plasma and RDP over SSH | [Ubuntu desktop](getting-started.md#add-an-ubuntu-desktop) |
+| Optional tailnet connectivity for a VM | [Tailscale setup](getting-started.md#install-tailscale-on-a-vm) |
 | Windows applications and wvm launcher | [Windows host setup](windows.md) |
 | Hyper-V VM lifecycle, network policy, image stores and recovery | [Hyper-V management](hyperv.md) |
 

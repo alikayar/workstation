@@ -1,5 +1,6 @@
 ---
 - name: Validate the Git identity
+  when: workstation_dotfiles_enabled | bool
   ansible.builtin.assert:
     that:
       - git_user_name | length > 0
@@ -15,6 +16,7 @@
     state: present
 
 - name: Install the Git configuration
+  when: workstation_dotfiles_enabled | bool
   become: false
   ansible.builtin.template:
     src: "{{ git_config_src }}"

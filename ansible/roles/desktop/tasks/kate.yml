@@ -1,0 +1,35 @@
+---
+- name: Install Workstation's nested repository support for Kate
+  vars:
+    kate_plugin_path: /usr/lib/x86_64-linux-gnu/qt6/plugins/kf6/ktexteditor/kateprojectplugin.so
+    kate_packaged_plugin_sha256: df4384b1e521b8d5ba5a062fdb715dc75ad7ea4962df749d1e3626e1b2f8154f
+    kate_previous_plugin_sha256: 8c96acf810df8696148aca8c4214d7a8cffa10946258a0c3eae057bc810f1dca
+    kate_preview_tabs_plugin_sha256: f5a7d0314ff015ab01d78ce05106374fed675be98d95adb03559868f63018d37
+    kate_workstation_plugin_sha256: 4b024515a14ab784e977edce1db9b697e9ab233809d5a0dab0d6d048553f962a
+  block:
+    - name: Identify the installed Kate project plugin
+      ansible.builtin.stat:
+        path: "{{ kate_plugin_path }}"
+        checksum_algorithm: sha256
+        get_mime: false
+      register: desktop_kate_plugin
+
+    - name: Require the matching Ubuntu plugin or the managed Workstation build
+      ansible.builtin.assert:
+        that:
+          - desktop_kate_plugin.stat.checksum | default('') in [kate_packaged_plugin_sha256, kate_previous_plugin_sha256, kate_preview_tabs_plugin_sha256, kate_workstation_plugin_sha256]
+        fail_msg: >-
+          The installed Kate project plugin differs from the supported Ubuntu
+          26.04 amd64 build. Review the package version or local customization
+          before replacing it.
+      when: desktop_kate_plugin.stat.exists or not ansible_check_mode
+
+    - name: Install the matching Kate project plugin
+      become: true
+      ansible.builtin.copy:
+        src: kate/kateprojectplugin.so
+        dest: "{{ kate_plugin_path }}"
+        owner: root
+        group: root
+        mode: '0644'
+      when: desktop_kate_plugin.stat.exists

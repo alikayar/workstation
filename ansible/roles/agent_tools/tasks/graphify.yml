@@ -74,6 +74,7 @@
     creates: "{{ agent_tools_graphify_dir }}/tools/graphifyy/bin/graphify"
     chdir: "{{ workstation_home }}"
   environment:
+    MISE_GLOBAL_CONFIG_FILE: "{{ mise_config_dest }}"
     UV_TOOL_DIR: "{{ agent_tools_graphify_dir }}/tools"
     UV_TOOL_BIN_DIR: "{{ agent_tools_graphify_dir }}/bin"
   when: not ansible_check_mode

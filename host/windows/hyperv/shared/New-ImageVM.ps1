@@ -143,7 +143,7 @@ try{
         if($PSBoundParameters.ContainsKey('NestedVirtualization') -and [bool]$NestedVirtualization -ne $record.Nested){throw 'Saved nested virtualization differs.'}
         $NestedVirtualization=[bool]$record.Nested
         if ($ConfigureWorkstation) {
-            if (-not $record.Workstation.Enabled) { $record.Workstation=Read-WorkstationConfiguration -Enable }
+            if (-not $record.Workstation.Enabled) { $record.Workstation=Read-WorkstationConfiguration }
             $record.Workstation.State='Pending'
             Save-WVMRecord $record
         }
@@ -159,7 +159,7 @@ try{
         $reserved=@('root','ubuntu','wvmimage','Administrator','Guest','DefaultAccount','WDAGUtilityAccount','daemon','bin','sys','sync','games','man','lp','mail','news','uucp','proxy','backup','list','irc','nobody')
         if(-not $PSBoundParameters.ContainsKey('UserName')){$UserName=Read-CloneValue 'Guest user name' $UserName {param($v) if($v -cnotmatch $userPattern -or $v -in $reserved){throw 'Choose a new non-system user name.'};$v}}
         if($UserName -cnotmatch $userPattern -or $UserName -in $reserved){throw 'Invalid guest user name.'}
-        $workstation=if($Guest -eq 'Ubuntu'){Read-WorkstationConfiguration -Enable:$ConfigureWorkstation}else{$null}
+        $workstation=if($Guest -eq 'Ubuntu'){Read-WorkstationConfiguration}else{$null}
         $switch=Get-VMSwitch -Name $SwitchName
         if($switch.SwitchType -ne 'Internal'){throw 'Use an existing Internal switch.'}
         if($Guest -eq 'Ubuntu'){$null=Get-UbuntuNetworkTopology $SwitchName}

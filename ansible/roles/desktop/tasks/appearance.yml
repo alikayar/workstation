@@ -29,6 +29,14 @@
         - "{{ desktop_wallpaper_directory }}"
         - "{{ desktop_theme_directory }}"
 
+    - name: Install the notices for the bundled desktop assets
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../THIRD_PARTY_NOTICES.md"
+        dest: "{{ desktop_wallpaper_directory }}/THIRD_PARTY_NOTICES.md"
+        owner: root
+        group: root
+        mode: '0644'
+
     - name: Install the CC0 night sky wallpaper
       ansible.builtin.copy:
         src: appearance/sublime-purple-night-sky.jpg

@@ -1,0 +1,14 @@
+[General]
+Show welcome view for new window=true
+
+[KTextEditor Renderer]
+Auto Color Theme Selection=false
+Color Theme=Workstation Hollow
+
+[project]
+gitStatusSingleClick=1
+restoreProjectsForSessions=true
+
+[filetree]
+viewShade=96,102,128
+editShade=113,99,114

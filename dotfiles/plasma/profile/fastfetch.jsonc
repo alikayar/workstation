@@ -1,0 +1,67 @@
+{
+  "logo": {
+    "type": "file-raw",
+    "source": "/usr/local/share/workstation/plasma/relay.ansi",
+    "padding": {
+      "left": 1,
+      "right": 2
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "keys": "#9CAAC8",
+      "output": "#DBD6DB"
+    }
+  },
+  "modules": [
+    "break",
+    {
+      "type": "title",
+      "format": "{host-name}  /  {user-name}"
+    },
+    "break",
+    {
+      "type": "os",
+      "key": "System  ",
+      "format": "{name} {version-id}"
+    },
+    {
+      "type": "kernel",
+      "key": "Kernel  ",
+      "format": "{release}"
+    },
+    {
+      "type": "de",
+      "key": "Desktop ",
+      "format": "{pretty-name} {version}"
+    },
+    {
+      "type": "command",
+      "key": "Shell   ",
+      "text": "printenv SHELL"
+    },
+    "break",
+    {
+      "type": "cpu",
+      "key": "CPU     ",
+      "format": "{cores-online} vCPUs"
+    },
+    {
+      "type": "memory",
+      "key": "Memory  ",
+      "format": "{used}  /  {total}"
+    },
+    {
+      "type": "disk",
+      "folders": "/",
+      "key": "Disk /  ",
+      "format": "{size-used}  /  {size-total}"
+    },
+    {
+      "type": "uptime",
+      "key": "Uptime  ",
+      "format": "{formatted}"
+    }
+  ]
+}

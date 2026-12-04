@@ -28,8 +28,8 @@
       - workstation_languages is sequence
       - workstation_languages is not string
       - workstation_languages is not mapping
-      - workstation_languages | difference(['node', 'python', 'go', 'bun', 'php']) | length == 0
-    fail_msg: workstation_languages must be a list containing only node, python, go, bun or php; an empty list installs shared tools only.
+      - workstation_languages | difference(workstation_setup_catalog.languages | map(attribute='id') | list) | length == 0
+    fail_msg: workstation_languages must contain only runtime IDs from setup-options.json. An empty list installs shared tools only.
 
 - name: Check for the classic sudo executable
   become: false

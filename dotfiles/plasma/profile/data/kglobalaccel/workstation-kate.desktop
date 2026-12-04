@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Kate
+Exec=kate
+Icon=kate
+X-KDE-Shortcuts=Meta+B

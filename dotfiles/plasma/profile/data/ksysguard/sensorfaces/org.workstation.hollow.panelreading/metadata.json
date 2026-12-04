@@ -1,0 +1,10 @@
+{
+    "KPackageStructure": "KSysguard/SensorFace",
+    "KPlugin": {
+        "Id": "org.workstation.hollow.panelreading",
+        "Name": "Hollow Panel Reading",
+        "Version": "1.0",
+        "Icon": "utilities-system-monitor"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

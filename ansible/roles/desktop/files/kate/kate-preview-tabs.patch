@@ -1,0 +1,108 @@
+--- a/addons/project/kateprojectviewtree.cpp
++++ b/addons/project/kateprojectviewtree.cpp
+@@ -20,6 +20,7 @@
+ 
+ #include <QContextMenuEvent>
+ #include <QDir>
++#include <QMouseEvent>
+ #include <QPainter>
+ #include <QProcess>
+ #include <QScrollBar>
+@@ -268,7 +269,7 @@
+      */
+     QString filePath = selecteStuff[0].data(Qt::UserRole).toString();
+     if (!filePath.isEmpty()) {
+-        m_pluginView->mainWindow()->openUrl(QUrl::fromLocalFile(filePath));
++        openProjectFile(filePath, false);
+     }
+ }
+ 
+@@ -442,6 +443,60 @@
+     m_pluginView->openTerminal(dirPath, m_project);
+ }
+ 
++void KateProjectViewTree::openProjectFile(const QString &path, bool keepOpen)
++{
++    auto *window = m_pluginView->mainWindow();
++    const auto before = window->views();
++    auto *opened = window->openUrl(QUrl::fromLocalFile(path));
++    if (!opened) {
++        return;
++    }
++
++    constexpr auto preview = "workstationProjectPreview";
++    if (keepOpen) {
++        opened->setProperty(preview, false);
++        return;
++    }
++    if (before.contains(opened)) {
++        return;
++    }
++    opened->setProperty(preview, true);
++    connect(opened->document(), &KTextEditor::Document::modifiedChanged, opened, [opened] {
++        if (opened->document()->isModified()) {
++            opened->setProperty("workstationProjectPreview", false);
++        }
++    });
++
++    // Only replace a preview in this split. Existing session tabs stay open.
++    for (auto *view : window->views()) {
++        if (view != opened && view->parentWidget() == opened->parentWidget() && view->property(preview).toBool()
++            && !view->document()->isModified() && !Utils::isDocumentPinned(view->document())) {
++            window->closeView(view);
++            break;
++        }
++    }
++}
++
++void KateProjectViewTree::mousePressEvent(QMouseEvent *event)
++{
++    if (event->button() == Qt::MiddleButton && indexAt(event->position().toPoint()).data(KateProjectItem::TypeRole).toInt() == KateProjectItem::File) {
++        event->accept();
++        return;
++    }
++    QTreeView::mousePressEvent(event);
++}
++
++void KateProjectViewTree::mouseReleaseEvent(QMouseEvent *event)
++{
++    const auto index = indexAt(event->position().toPoint());
++    if (event->button() == Qt::MiddleButton && index.data(KateProjectItem::TypeRole).toInt() == KateProjectItem::File) {
++        openProjectFile(index.data(Qt::UserRole).toString(), true);
++        event->accept();
++        return;
++    }
++    QTreeView::mouseReleaseEvent(event);
++}
++
+ void KateProjectViewTree::slotClicked(const QModelIndex &index)
+ {
+     /**
+@@ -453,7 +508,7 @@
+          * normal file? => just trigger open of it
+          */
+         if (index.data(KateProjectItem::TypeRole).toInt() == KateProjectItem::File) {
+-            m_pluginView->mainWindow()->openUrl(QUrl::fromLocalFile(filePath));
++            openProjectFile(filePath, false);
+             return;
+         }
+ 
+--- a/addons/project/kateprojectviewtree.h
++++ b/addons/project/kateprojectviewtree.h
+@@ -84,6 +84,7 @@
+      * item got clicked, do stuff, like open document
+      * @param index model index of clicked item
+      */
++    void openProjectFile(const QString &path, bool keepOpen);
+     void slotClicked(const QModelIndex &index);
+ 
+     /**
+@@ -117,6 +118,8 @@
+      */
+     void contextMenuEvent(QContextMenuEvent *event) override;
+ 
++    void mousePressEvent(QMouseEvent *event) override;
++    void mouseReleaseEvent(QMouseEvent *event) override;
+     void mouseMoveEvent(QMouseEvent *e) override;
+ 
+ private:

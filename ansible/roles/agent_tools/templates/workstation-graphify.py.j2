@@ -21,7 +21,7 @@ os.environ['GRAPHIFY_BACKEND'] = 'none'
 os.environ['GRAPHIFY_QUERY_LOG_DISABLE'] = '1'
 
 # Names only, from the tracked Workstation config; no user auth/config is inspected.
-MCP_SERVERS = {{ lookup('ansible.builtin.file', codex_config_src) | regex_findall('(?m)^\\[mcp_servers\\.([a-zA-Z0-9_-]+)\\]$') | unique | list | to_json }}
+MCP_SERVERS = {{ lookup('ansible.builtin.file', codex_config_src) | regex_findall('(?m)^\\[mcp_servers\\.([a-zA-Z0-9_-]+)\\]$') | unique | list | to_json if workstation_dotfiles_enabled | bool else '[]' }}
 
 
 def write_json(path, value):

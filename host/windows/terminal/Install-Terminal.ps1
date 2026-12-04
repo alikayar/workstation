@@ -56,8 +56,10 @@ format = '[host:$hostname]($style) '
 style = 'bold cyan'
 '@
 $startupContent = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'PowerShell-Profile.ps1'))
+$notices = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\..\..\THIRD_PARTY_NOTICES.md'))
 $destination = Join-Path $env:LOCALAPPDATA 'Workstation\Terminal'
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
+Write-ChangedText (Join-Path $destination 'THIRD_PARTY_NOTICES.md') $notices
 Write-ChangedText (Join-Path $destination 'starship.toml') $prompt
 Write-ChangedText (Join-Path $destination 'runtime.json') (@{ StarshipPath = $StarshipPath } | ConvertTo-Json)
 $startup = Join-Path $destination 'PowerShell-Profile.ps1'

@@ -16,15 +16,15 @@ Run project code, dependencies and coding agents inside a dedicated Ubuntu envir
 
 | Starting point | Guide |
 | --- | --- |
-| Existing Ubuntu VM or physical Ubuntu system | [Install the Ubuntu environment](docs/getting-started.md) |
+| Existing Ubuntu VM or physical Ubuntu system | [Install prerequisites and launch the Ubuntu setup menu](docs/getting-started.md) |
 | Windows 11 Pro with Hyper-V | [Install wvm](docs/windows.md#the-wvm-command), then [create a VM](docs/hyperv.md#create-a-vm) |
 | WSL 2 Ubuntu | [Prepare WSL and choose Docker integration](docs/getting-started.md#wsl-2) |
 | Environment already installed | [Connect Codex or VS Code over SSH](docs/host.md) |
 
-The environment includes managed language runtimes, shell and CLI tools, Docker, Codex, Graphify, and Chrome with Chrome DevTools MCP. See the [tool inventory](docs/tools.md) for the full list and [documentation home](docs/index.md) for daily workflows, maintenance and verification.
+The base setup includes the Ubuntu shell, Git and shared CLI tools. Choose optional languages, Docker, Codex, Graphify, Chrome, an Ubuntu desktop or Tailscale in the setup menu. The Windows VM creator and the Ubuntu launcher share the same catalog and Ansible playbook. See the [tool inventory](docs/tools.md) and [documentation home](docs/index.md).
 
-**Before installing:** the Ubuntu baseline changes SSH/firewall policy, gives VM Codex full filesystem access, and grants root-equivalent authority through the default Docker group. Review [installation scope](docs/getting-started.md#choose-the-installation-scope) and [security boundaries](docs/security.md).
+The default Ubuntu baseline changes SSH and firewall policy. Select Ubuntu dotfiles to apply the personal shell, Git, editor and desktop profiles. The option is off by default. Selecting Codex together with dotfiles applies the full-access Codex profile. Selecting Docker grants root-equivalent authority through its default group. Review [installation scope](docs/getting-started.md#choose-the-installation-scope) and [security boundaries](docs/security.md).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). Bundled third-party assets are covered by their [own license notices](THIRD_PARTY_NOTICES.md).

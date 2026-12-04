@@ -1,0 +1,185 @@
+--- a/addons/project/gitwidget.cpp
++++ b/addons/project/gitwidget.cpp
+@@ -44,6 +44,8 @@
+ #include <QStyledItemDelegate>
+ #include <QToolButton>
+ #include <QTreeView>
++#include <QMouseEvent>
++#include <QScrollBar>
+ #include <QVBoxLayout>
+ #include <QtConcurrentRun>
+ 
+@@ -369,6 +371,7 @@
+     m_treeView->setSelectionMode(QTreeView::ExtendedSelection);
+     m_treeView->setModel(proxy);
+     m_treeView->installEventFilter(this);
++    m_treeView->viewport()->installEventFilter(this);
+     m_treeView->setRootIsDecorated(false);
+     m_treeView->setAllColumnsShowFocus(true);
+     m_treeView->setProperty("_breeze_borders_sides", QVariant::fromValue(QFlags{Qt::TopEdge}));
+@@ -698,7 +701,7 @@
+             // no error on status failure
+             // sendMessage(QString::fromUtf8(git->readAllStandardError()), true);
+         } else {
+-            if (git->workingDirectory() != m_activeGitDirPath) {
++            if (QDir(git->workingDirectory()) != QDir(m_activeGitDirPath)) {
+                 git->deleteLater();
+                 return;
+             }
+@@ -845,7 +848,7 @@
+     startHostProcess(*git, QProcess::ReadOnly);
+ }
+ 
+-void GitWidget::showDiff(const QString &file, bool staged)
++void GitWidget::showDiff(const QString &file, bool staged, bool preview)
+ {
+     // Disable mnemonicPrefix since it breaks diff parsing
+     auto args = QStringList{QStringLiteral("-c"), QStringLiteral("diff.mnemonicPrefix=false")};
+@@ -859,8 +862,13 @@
+         args.append(file);
+     }
+ 
++    const auto request = ++m_diffRequest;
+     auto git = gitp(args);
+-    connect(git, &QProcess::finished, this, [this, file, staged, args, git](int exitCode, QProcess::ExitStatus es) {
++    connect(git, &QProcess::finished, this, [this, file, staged, args, git, preview, request](int exitCode, QProcess::ExitStatus es) {
++        if ((preview && request != m_diffRequest) || QDir(git->workingDirectory()) != QDir(m_activeGitDirPath)) {
++            git->deleteLater();
++            return;
++        }
+         if (es != QProcess::NormalExit || exitCode != 0) {
+             sendMessage(i18n("Failed to get Diff of file: %1", QString::fromUtf8(git->readAllStandardError())), true);
+         } else {
+@@ -883,7 +891,22 @@
+             // When file is empty, we are showing diff of multiple file usually
+             const bool showfile = file.isEmpty() && (staged ? m_model->stagedFiles().size() > 1 : m_model->changedFiles().size() > 1);
+             d.flags.setFlag(DiffParams::Flag::ShowFileName, showfile);
++            const auto before = Utils::widgets(mainWindow());
+             Utils::showDiff(git->readAllStandardOutput(), d, mainWindow());
++            QWidget *target = nullptr;
++            QMetaObject::invokeMethod(mainWindow()->parent(), "activeWidget", Qt::DirectConnection, Q_RETURN_ARG(QWidget *, target));
++            if (target && Utils::widgets(mainWindow()).contains(target)) {
++                constexpr auto previewProperty = "workstationGitDiffPreview";
++                if (!preview || !before.contains(target)) {
++                    target->setProperty(previewProperty, preview);
++                }
++                for (auto *widget : before) {
++                    if (preview && widget != target && widget->parentWidget() == target->parentWidget() && widget->property(previewProperty).toBool()) {
++                        mainWindow()->removeWidget(widget);
++                        mainWindow()->activateWidget(target);
++                    }
++                }
++            }
+         }
+         git->deleteLater();
+     });
+@@ -995,7 +1018,7 @@
+     }
+ 
+     if (clickAction == ClickAction::ShowDiff && statusItemType != GitStatusModel::NodeUntrack) {
+-        showDiff(file, staged);
++        showDiff(file, staged, true);
+     }
+ 
+     if (clickAction == ClickAction::OpenFile) {
+@@ -1044,6 +1067,26 @@
+         nodeIsExpanded[t] = m_treeView->isExpanded(index);
+     }
+ 
++    // A model reset invalidates both the selection and the scroll anchor.
++    using RowKey = QPair<int, QByteArray>;
++    const auto rowKey = [](const QModelIndex &idx) -> RowKey {
++        if (!idx.isValid()) {
++            return {-1, {}};
++        }
++        const auto group = idx.parent().isValid() ? idx.parent() : idx;
++        return {group.data(GitStatusModel::TreeItemType).toInt(), idx.data(GitStatusModel::FileNameRole).toByteArray()};
++    };
++    const auto top = m_treeView->indexAt(QPoint(1, 0));
++    const auto anchor = rowKey(top);
++    const int offset = m_treeView->visualRect(top).top();
++    auto *bar = m_treeView->verticalScrollBar();
++    const int oldScroll = bar->value();
++    auto *selection = m_treeView->selectionModel();
++    const auto current = rowKey(selection->currentIndex());
++    QSet<RowKey> selected;
++    for (const auto &idx : selection->selectedRows()) {
++        selected.insert(rowKey(idx));
++    }
+     // Set new data
+     m_model->setStatusItems(status);
+ 
+@@ -1065,7 +1108,40 @@
+     m_treeView->resizeColumnToContents(0);
+     m_treeView->resizeColumnToContents(1);
+ 
+-    selectActiveFileInStatus();
++    if (anchor.first < 0 && current.first < 0) {
++        selectActiveFileInStatus();
++        return;
++    }
++
++    QModelIndex newTop;
++    auto restore = [&](const QModelIndex &idx) {
++        const auto key = rowKey(idx);
++        if (key == anchor) {
++            newTop = idx;
++        }
++        if (key == current) {
++            selection->setCurrentIndex(idx, QItemSelectionModel::NoUpdate);
++        }
++        if (selected.contains(key)) {
++            selection->select(idx, QItemSelectionModel::Select | QItemSelectionModel::Rows);
++        }
++    };
++    for (int i = 0; i < model->rowCount(); ++i) {
++        const auto group = model->index(i, 0);
++        restore(group);
++        for (int j = 0; j < model->rowCount(group); ++j) {
++            restore(model->index(j, 0, group));
++        }
++    }
++    m_treeView->doItemsLayout();
++    if (newTop.isValid()) {
++        m_treeView->scrollTo(newTop, QAbstractItemView::PositionAtTop);
++        if (m_treeView->verticalScrollMode() == QAbstractItemView::ScrollPerPixel) {
++            bar->setValue(bar->value() + m_treeView->visualRect(newTop).top() - offset);
++        }
++    } else {
++        bar->setValue(oldScroll);
++    }
+ }
+ 
+ void GitWidget::branchCompareFiles(const QString &from, const QString &to)
+@@ -1136,6 +1212,19 @@
+ 
+ bool GitWidget::eventFilter(QObject *o, QEvent *e)
+ {
++    if (o == m_treeView->viewport() && (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseButtonRelease)) {
++        auto *mouse = static_cast<QMouseEvent *>(e);
++        if (mouse->button() == Qt::MiddleButton) {
++            const auto idx = m_treeView->indexAt(mouse->position().toPoint());
++            const auto group = idx.data(GitStatusModel::GitItemType).toInt();
++            if (idx.data(GitStatusModel::TreeItemType) == GitStatusModel::NodeFile && group != GitStatusModel::NodeUntrack) {
++                if (e->type() == QEvent::MouseButtonPress) {
++                    showDiff(m_activeGitDirPath + idx.data(GitStatusModel::FileNameRole).toString(), group == GitStatusModel::NodeStage);
++                }
++                return true;
++            }
++        }
++    }
+     if (e->type() == QEvent::ContextMenu) {
+         if (o != m_treeView)
+             return QWidget::eventFilter(o, e);
+--- a/addons/project/gitwidget.h
++++ b/addons/project/gitwidget.h
+@@ -143,7 +143,8 @@
+     void discard(const QStringList &files);
+     void clean(const QStringList &files);
+     void openAtHEAD(const QString &file);
+-    void showDiff(const QString &file, bool staged);
++    quint64 m_diffRequest = 0;
++    void showDiff(const QString &file, bool staged, bool preview = false);
+     void launchExternalDiffTool(const QString &file, bool staged);
+     void commitChanges(const QString &msg, const QString &desc, bool signOff, bool amend = false);
+     void branchCompareFiles(const QString &from, const QString &to);

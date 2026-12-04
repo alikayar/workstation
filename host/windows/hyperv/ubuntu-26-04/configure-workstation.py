@@ -3,6 +3,7 @@
 import base64
 import getpass
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -21,7 +22,7 @@ def unpack(bundle, destination):
             if (not name.parts or name.is_absolute() or ".." in name.parts or "\\" in entry.filename
                     or stat.S_ISLNK(entry.external_attr >> 16)):
                 raise RuntimeError("Unsafe source archive entry")
-            if not (entry.filename in ("ansible.cfg", "configure-workstation.py")
+            if not (entry.filename in ("ansible.cfg", "THIRD_PARTY_NOTICES.md", "configure-workstation.py")
                     or name.parts[0] in ("ansible", "dotfiles")):
                 raise RuntimeError("Unexpected source archive entry")
             if name == PurePosixPath("ansible/host_vars/localhost.yml"):
@@ -41,40 +42,19 @@ def sudo(password, *command):
     )
 
 
-def read_configuration(encoded_settings):
+def read_configuration(encoded_settings, setup_directory=None):
     settings = json.loads(base64.b64decode(encoded_settings))
     if not isinstance(settings, dict) or set(settings) != {"git_user_name", "git_user_email", "components", "languages"}:
         raise RuntimeError("Unexpected configuration settings")
-    if not all(isinstance(settings[key], str) and settings[key].strip()
+    setup_directory = setup_directory or Path(__file__).resolve().parents[4] / "ansible"
+    spec = importlib.util.spec_from_file_location("workstation_setup", setup_directory / "workstation_setup.py")
+    setup = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(setup)
+    variables, tags = setup.build_plan(setup.load_catalog(), settings.pop("languages"), settings.pop("components"))
+    if variables["workstation_dotfiles_enabled"] and not all(isinstance(settings[key], str) and settings[key].strip()
                for key in ("git_user_name", "git_user_email")):
         raise RuntimeError("Git identity is required")
-    components = settings.pop("components")
-    optional_tags = {
-        "codex": ["codex"], "docker": ["docker"], "vscode": ["vscode"],
-        "browser": ["chrome"],
-        "graphify": ["graphify"],
-        "desktop": ["desktop"],
-    }
-    if (not isinstance(components, list)
-            or any(not isinstance(item, str) or item not in optional_tags for item in components)):
-        raise RuntimeError("Unexpected component selection")
-    languages = settings.pop("languages")
-    if (not isinstance(languages, list)
-            or any(not isinstance(item, str) or item not in {"node", "python", "go", "bun", "php"}
-                   for item in languages)):
-        raise RuntimeError("Unexpected language selection")
-    required = set()
-    if "codex" in components:
-        required.update(("node", "python"))
-    if not required.issubset(languages):
-        raise RuntimeError("Selected tools are missing their required runtimes")
-    tags = ["base", "security", "shell", "git", "mise", "cli_tools"]
-    for component in components:
-        tags.extend(optional_tags[component])
-    settings["workstation_languages"] = languages
-    settings["agent_tools_browser_enabled"] = "browser" in components
-    settings["workstation_desktop_enabled"] = "desktop" in components
-    return settings, list(dict.fromkeys(tags))
+    return {**settings, **variables}, tags
 
 
 def apply(bundle, expected_hash, installation_id, encoded_settings):
@@ -86,13 +66,13 @@ def apply(bundle, expected_hash, installation_id, encoded_settings):
         raise RuntimeError("Guest installation identity differs")
     if hashlib.sha256(bundle.read_bytes()).hexdigest() != expected_hash:
         raise RuntimeError("Uploaded Workstation source hash differs")
-    settings, tags = read_configuration(encoded_settings)
     # Keep each run separate from user repositories and earlier interrupted runs.
     parent = Path.home() / ".local/share/workstation/provision"
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="run-", dir=parent) as temporary:
         source = Path(temporary)
         unpack(bundle, source)
+        settings, tags = read_configuration(encoded_settings, source / "ansible")
         variables = source / "wvm-vars.json"
         variables.write_text(json.dumps(settings), encoding="utf-8")
         password = getpass.getpass("Ubuntu sudo password for Workstation: ").encode()

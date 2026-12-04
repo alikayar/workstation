@@ -6,7 +6,7 @@ This inventory shows what each tool contributes and how Workstation provisions i
 
 | Tool | Purpose | Provisioning | Reference |
 | --- | --- | --- | --- |
-| Ansible (`ansible-playbook`) | Apply the workstation configuration. | Prerequisite: `ansible-core`. | [Documentation](https://docs.ansible.com/ansible/latest/) |
+| Ansible (`ansible-playbook`) | Apply the scope selected in the setup menu or passed directly to Ansible. | Prerequisite: `ansible-core`. | [Workstation setup](getting-started.md#apply-the-workstation-configuration) |
 | Codex CLI | Coding agent with managed configuration and rules. | `codex` role: pinned installer and dotfiles. | [Documentation](https://developers.openai.com/codex/cli) |
 | Graphify (`workstation-graphify`) | Local graph discovery with separate checkout caches and optional Codex semantic docs extraction. | `agent_tools` role: pinned isolated Graphify and mise Python; no application dependencies or upstream skill installation. | [Local workflow](agent-environment.md#repository-knowledge-indexing) |
 
@@ -37,6 +37,8 @@ This inventory shows what each tool contributes and how Workstation provisions i
 | Tool | Purpose | Provisioning | Reference |
 | --- | --- | --- | --- |
 | Git | Version control with managed identity and defaults. | `git` role: Ubuntu package and `.gitconfig`. | [Documentation](https://git-scm.com/doc) |
+| Dolphin | Browse repositories from the Projects sidebar shortcut, see Git status inside a repository, and open a local folder in Kate or Kitty from its context menu. | Ubuntu Plasma profile, Dolphin Git plugin and KDE service menus. | [Dolphin plugins](https://apps.kde.org/dolphin_plugins/) |
+| Kate | Browse code and open Git diffs with one click. Opening a parent folder discovers repositories beneath visible directories. When several are found, select one above the native Git status list. | Ubuntu 26.04 Plasma profile, with the Workstation project plugin. | [Kate project plugin](https://kate-editor.org/post/2023/2023-02-01-using-kate-git-support/) |
 | Git Delta (`delta`) | Readable Git diffs. | Pinned mise tool. | [Documentation](https://dandavison.github.io/delta/) |
 | GitHub CLI (`gh`) | GitHub commands and Git credential helper. | Pinned mise tool. | [Documentation](https://cli.github.com/manual/) |
 | bat | Read source files with syntax highlighting. | Pinned mise tool. | [Repository](https://github.com/sharkdp/bat#usage) |
@@ -88,6 +90,6 @@ Context7 is enabled, and Chrome DevTools is enabled with the managed browser; se
 
 ## Host and server tooling
 
-Windows host apps are separate from the Ubuntu catalog: `wvm setup terminal` manages terminal dependencies/appearance, `wvm setup vscode` reviews editor setup, and `wvm setup codex` configures an already installed host Codex. `wvm doctor` supplies read-only diagnostics. See the [Windows guide](windows.md) for privileges, effects and recovery.
+The Ubuntu catalog also offers an [optional desktop and xrdp listener](getting-started.md#add-an-ubuntu-desktop) and the [Tailscale package and daemon](getting-started.md#install-tailscale-on-a-vm). Windows host app setup has its own commands. `wvm setup terminal` manages terminal dependencies and appearance, `wvm setup vscode` reviews editor setup, and `wvm setup codex` configures an already installed host Codex. `wvm doctor` supplies read-only diagnostics. See the [Windows guide](windows.md) for privileges, effects and recovery.
 
 The default Ubuntu [server baseline](security.md#ubuntu-server-baseline) manages OpenSSH, UFW, AppArmor, unattended security upgrades and password quality. It can be explicitly disabled or omitted by tag; it is separate from Chrome's namespace policy and Hyper-V's host-side network rules.

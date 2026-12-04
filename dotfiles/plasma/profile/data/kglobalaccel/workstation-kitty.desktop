@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Kitty
+Exec=kitty
+Icon=kitty
+X-KDE-Shortcuts=Meta+C

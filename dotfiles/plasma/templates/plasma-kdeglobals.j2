@@ -1,0 +1,6 @@
+{# Start with the official scheme so Qt widgets also get the palette on first login. #}
+{{ lookup('ansible.builtin.file', (playbook_dir | dirname) ~ '/dotfiles/plasma/profile/data/color-schemes/WorkstationHollow.colors')
+   | replace('[KDE]', '[KDE]\nLookAndFeelPackage=org.workstation.macchiato\nAnimationDurationFactor=0.4') }}
+
+[Icons]
+Theme=Papirus-Dark

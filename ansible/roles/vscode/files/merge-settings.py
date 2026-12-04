@@ -41,6 +41,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("settings", type=Path)
     parser.add_argument("defaults", type=Path)
+    parser.add_argument("--shared", type=Path)
+    parser.add_argument("--desktop", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     path = args.settings
@@ -48,7 +50,32 @@ def main():
     original = path.read_text(encoding="utf-8-sig") if path.exists() else None
     current = read_settings(original) if original is not None else {}
     defaults = read_settings(args.defaults.read_text(encoding="utf-8-sig"))
-    if not merge_missing(current, defaults):
+    if args.shared:
+        shared = read_settings(args.shared.read_text(encoding="utf-8-sig"))
+        groups = ("common", "linux", "editor") if args.desktop else ("common", "linux")
+        for group in groups:
+            merge_missing(defaults, shared[group])
+    # Migrate the former managed desktop theme when the Hollow profile is present.
+    migrate_theme = (args.desktop and current.get("workbench.colorTheme") in
+                     ("Catppuccin Macchiato", "Default Dark Modern")
+                     and "[Dark Modern]" in defaults.get("workbench.colorCustomizations", {}))
+    if migrate_theme:
+        current["workbench.colorTheme"] = defaults["workbench.colorTheme"]
+    # Update earlier Hollow values only when the corresponding managed key still matches.
+    migrated_colors = False
+    if args.desktop and current.get("workbench.colorTheme") == "Dark Modern":
+        previous = {"#1B1D2A": "#0F0F1B", "#242736": "#181925", "#2D3142": "#202130",
+                    "#474C61": "#393B50", "#50556C": "#47495F", "#606680": "#565A75"}
+        section = "workbench.colorCustomizations"
+        theme = "[Dark Modern]"
+        existing = current.get(section, {})
+        existing = existing.get(theme, {}) if isinstance(existing, dict) else {}
+        if isinstance(existing, dict):
+            for key, value in defaults.get(section, {}).get(theme, {}).items():
+                if value in previous and str(existing.get(key, "")).upper() == previous[value]:
+                    existing[key] = value
+                    migrated_colors = True
+    if not merge_missing(current, defaults) and not (migrate_theme or migrated_colors):
         print("unchanged")
         return
     if not args.check:

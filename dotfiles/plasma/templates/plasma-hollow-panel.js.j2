@@ -1,0 +1,76 @@
+function addHollowStatusPanel(dock) {
+    const status = new Panel();
+    status.screen = dock.screen;
+    status.location = "top";
+    status.height = 44;
+    status.floating = true;
+    status.lengthMode = "fill";
+    const widgets = dock.widgetIds.map(id => dock.widgetById(id));
+    function moveOrAdd(type) {
+        const old = widgets.find(w => w.type === type);
+        return status.addWidget(old || type);
+    }
+    const launch = moveOrAdd("org.kde.plasma.kickoff");
+    const peek = status.addWidget("org.kde.plasma.minimizeall");
+    const spacer = status.addWidget("org.kde.plasma.panelspacer");
+    const tray = moveOrAdd("org.kde.plasma.systemtray");
+    configureWorkstationTray(tray);
+    const clock = moveOrAdd("org.kde.plasma.digitalclock");
+    configureWorkstationClock(clock);
+    configureHollowMonitors(status, [launch, peek, spacer, tray, clock]);
+}
+
+function configureHollowMonitors(panel, base) {
+    const current = panel.widgetIds.map(id => panel.widgetById(id));
+    function ensure(type) {
+        return current.find(w => w.type === type) || panel.addWidget(type);
+    }
+    const projects = ensure("org.kde.plasma.folder");
+    projects.currentConfigGroup = ["General"];
+    projects.writeConfig("url", {{ ("file://" ~ (workstation_home | urlencode) ~ "/projects") | to_json }});
+    projects.writeConfig("useCustomIcon", true);
+    projects.writeConfig("icon", "folder-development");
+    projects.writeConfig("labelMode", 3);
+    projects.writeConfig("labelText", "Projects");
+    projects.reloadConfig();
+    const sensors = ["cpu", "memory", "diskusage", "net"].map(
+        name => ensure("org.kde.plasma.systemmonitor." + name)
+    );
+    configureHollowReadings(sensors[0], sensors[1]);
+    configureHollowDisk(sensors[2]);
+    configureHollowNetwork(sensors[3]);
+    const [launch, peek, spacer, tray, clock] = base;
+    [launch, projects, peek, spacer, ...sensors, tray, clock]
+        .forEach((widget, index) => { widget.index = index; });
+}
+
+function configureHollowReadings(cpu, ram) {
+    cpu.currentConfigGroup = ["Appearance"];
+    cpu.writeConfig("chartFace", "org.workstation.hollow.panelreading");
+    cpu.currentConfigGroup = ["SensorColors"];
+    cpu.writeConfig("cpu/all/usage", "156,170,200");
+    cpu.reloadConfig();
+
+    ram.currentConfigGroup = ["Appearance"];
+    ram.writeConfig("chartFace", "org.workstation.hollow.panelreading");
+    ram.currentConfigGroup = ["SensorLabels"];
+    ram.writeConfig("memory/physical/used", "RAM");
+    ram.currentConfigGroup = ["SensorColors"];
+    ram.writeConfig("memory/physical/used", "198,183,190");
+    ram.reloadConfig();
+}
+
+function configureHollowDisk(disk) {
+    disk.currentConfigGroup = ["Sensors"];
+    disk.writeConfig("highPrioritySensorIds", JSON.stringify(["disk/all/usedPercent"]));
+    disk.currentConfigGroup = ["Appearance"];
+    disk.writeConfig("chartFace", "org.workstation.hollow.panelreading");
+    disk.reloadConfig();
+}
+
+function configureHollowNetwork(network) {
+    network.currentConfigGroup = ["SensorColors"];
+    network.writeConfig("network/all/download", "156,170,200");
+    network.writeConfig("network/all/upload", "198,183,190");
+    network.reloadConfig();
+}
