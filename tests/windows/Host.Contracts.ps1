@@ -55,25 +55,35 @@ Add-Case 'Resource limits reject malformed and overflowing values' {
 }
 function Test-WorkstationMenuTerminal([int]$Rows) { return $false }
 $script:WorkstationCatalog = Join-Path $Repository 'ansible/setup-options.json'
+function Get-MenuNumber([string]$Id) {
+    $catalog = Get-Content -Raw -LiteralPath $WorkstationCatalog | ConvertFrom-Json
+    $ids = @($catalog.languages.id) + @($catalog.components.id)
+    $index = [array]::IndexOf($ids, $Id)
+    if ($index -lt 0) { throw "Missing menu option: $Id" }
+    return $index + 1
+}
 
 Add-Case 'Numbered setup retries invalid choices and adds required runtimes' {
     param($directory)
-    Set-Answers @('invalid', '6,9,6', '', 'a', 'Fixture User', 'fixture@example.invalid')
+    $choices = ('dotfiles','codex','browser','codex' | ForEach-Object { Get-MenuNumber $_ }) -join ','
+    Set-Answers @('invalid', $choices, '', 'a', 'Fixture User', 'fixture@example.invalid')
     $result = Read-WorkstationConfiguration -CatalogPath $WorkstationCatalog
     Assert-True $result.Enabled
     Assert-Equal $result.Languages @('node','python')
-    Assert-Equal $result.Components @('codex','browser')
+    Assert-Equal $result.Components @('dotfiles','codex','browser')
+    Assert-Equal $result.GitName 'Fixture User'
+    Assert-Equal $result.GitEmail 'fixture@example.invalid'
     Assert-Equal $Answers.Count 0
 }
 Add-Case 'Default selections are empty and Enter at review returns to the checklist' {
     param($directory)
-    Set-Answers @('', '', '', 'a', 'Fixture User', 'fixture@example.invalid')
+    Set-Answers @('', '', '', 'a')
     $result = Read-WorkstationConfiguration -CatalogPath $WorkstationCatalog
     Assert-True $result.Enabled
     Assert-Equal $result.Languages @()
     Assert-Equal $result.Components @()
-    Assert-Equal $result.GitName 'Fixture User'
-    Assert-Equal $result.GitEmail 'fixture@example.invalid'
+    Assert-Equal $result.GitName ''
+    Assert-Equal $result.GitEmail ''
     Assert-Equal $Answers.Count 0
 }
 Add-Case 'Skipping from the list asks no review or Git questions' {
@@ -95,7 +105,7 @@ Add-Case 'Declining the review asks no Git questions' {
 Add-Case 'Tailscale selection survives review and can also be cleared' {
     param($directory)
     foreach ($fixture in @(@{Edits=@('-','');Tools=@()}, @{Edits=@('');Tools=@('tailscale')})) {
-        Set-Answers (@('12', '', 'b') + $fixture.Edits + @('a', 'Fixture User', 'fixture@example.invalid'))
+        Set-Answers (@((Get-MenuNumber 'tailscale'), '', 'b') + $fixture.Edits + @('a'))
         $result = Read-WorkstationConfiguration -CatalogPath $WorkstationCatalog
         Assert-True $result.Enabled
         Assert-Equal $result.Languages @()

@@ -510,4 +510,4 @@ The Cinnamon wallpaper is *Sublime Purple Night Sky* by Vincentiu Solomon, dedic
 
 The compact floating panel, Konsole palette and Fastfetch startup take visual inspiration from Exophs's Plasma setup. [Reference screenshots](https://github.com/exophs/plasma-catppuccin-rice/tree/9e2981ddfb7274a079f9687bf1fceeb6be2f3cf2#screenshots)
 
-*Macchiato Alpine* is an original AI-generated illustration created for Workstation. The current Plasma desktop and lock screen use the Altgeçit illustration. The Moon Moth Fastfetch mascot is an original AI-generated illustration created for Workstation.
+The Plasma desktop and lock screen use the Altgeçit illustration. The Moon Moth Fastfetch mascot is an original AI-generated illustration created for Workstation.
