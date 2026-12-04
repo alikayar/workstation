@@ -64,5 +64,5 @@ For Windows Terminal, open the Ubuntu profile's **Command line** setting. Use th
 If the account setting itself is still Bash, apply the shell role as the intended Ubuntu user and then start a fresh session:
 
 ```bash
-ansible-playbook ansible/site.yml --tags shell --ask-become-pass
+ansible-playbook ansible/site.yml --tags shell --ask-become-pass -e workstation_dotfiles_enabled=true
 ```

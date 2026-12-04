@@ -106,14 +106,14 @@ This example narrows languages, skips managed Chrome/MCP activation and avoids a
 | Scope | Tags or setting | Prerequisites and effects |
 | --- | --- | --- |
 | Common prerequisites | `base` | Installer/network/archive tools, system Python and user-session support; native build tools when any language is selected |
-| Shell | `shell` | System packages/login-shell change; mise-backed shortcuts need the runtime role |
+| Shell | `shell` | Installs Zsh packages and Starship. Ubuntu dotfiles also select Zsh as the login shell and configure the prompt and navigation shortcuts. |
 | Git | `git` | Installs Git. With dotfiles enabled, uses the supplied Git identity for the managed user config |
 | Runtimes/shared tool binaries | `runtimes` or `mise` | Selected languages plus always-included CLI entries; PHP prerequisites/Composer follow PHP selection |
 | Ubuntu CLI packages/operations | `cli_tools` | APT packages, `workstation-doctor` and task service helper; see [operations](operations.md) |
-| Codex | `codex`; `codex_config` or `codex_plugins` on a prepared install | Full defaults or the named sub-scope; see [Codex ownership](codex.md) |
-| Editor machine settings | `vscode` | Adds missing settings for the Stable VS Code Remote-SSH server |
+| Codex | `codex`; `codex_config` or `codex_plugins` on a prepared install | Installs the CLI. Ubuntu dotfiles enable managed settings and plugins. See [Codex ownership](codex.md) |
+| Editor machine settings | `vscode` | With Ubuntu dotfiles enabled, adds missing settings for the Stable VS Code Remote-SSH server |
 | Containers | `docker` | Requires systemd; service and optional Docker-group access |
-| Browser | `chrome` plus `codex_config` on a prepared install | x86_64 Chrome/libraries/policy and matching MCP configuration |
+| Browser | `chrome` plus `codex_config` on a prepared install | Installs Chrome and its libraries and policy on x86_64. The matching Codex MCP configuration requires Ubuntu dotfiles. |
 | Indexer | `graphify` with its enabled flag | Existing mise/uv; its own pinned Python |
 | Ubuntu desktop | `desktop` with `workstation_desktop_enabled: true` | Loopback xrdp, Cinnamon X11 and ChatGPT Desktop on x86_64 Ubuntu 24.04 and 26.04. Plasma X11 is an optional profile on 26.04. |
 | Tailscale | `tailscale` with `workstation_tailscale_enabled: true` | Requires systemd. Installs the package and starts the daemon. Enrollment is separate. |
@@ -160,9 +160,22 @@ ansible-playbook ansible/site.yml --tags desktop --ask-become-pass \
   -e workstation_desktop_enabled=true -e workstation_desktop_session=plasma-x11
 ```
 
-The command above installs Plasma with its stock appearance on a fresh system. Add `-e workstation_dotfiles_enabled=true` to the same command to apply Hollow. With those settings, the Plasma profile uses Workstation Hollow colors, Papirus Dark icons and the Altgeçit wallpaper. The top status bar holds the launcher, Projects folder, minimize-all, CPU, memory, disk and network monitors, tray and clock. The bottom dock holds pinned and running applications. Meta+C opens Kitty, Meta+B opens Kate, Meta+E opens Dolphin, and Alt+Space opens KRunner. The lock screen uses the same wallpaper by default. For xrdp releases using INI keyboard maps, the desktop role fills in missing Turkish Q support. Kitty and Konsole show the Moon Moth Fastfetch summary before opening the user’s shell. Kitty displays the PNG at its original aspect ratio, other terminals use ANSI artwork, and windows under 76 columns show only the readings. Kitty closes without a confirmation dialog. The profile uses shorter built-in Plasma animations and turns off blur and file indexing by default. Existing Plasma user settings and saved layouts take precedence. Plasma X11 is an experimental profile for this Ubuntu release. [Kubuntu 26.04 session support](https://kubuntu.org/news/kubuntu-26-04-release-notes/) · [Reference desktop](https://github.com/exophs/plasma-catppuccin-rice#screenshots)
+On a fresh system, this command starts Plasma with its stock appearance. Add `-e workstation_dotfiles_enabled=true` to apply Hollow. To keep that choice on future runs, set the same variable to `true` in the local host variables. A custom `~/.xsession` must be backed up and moved aside before the role can select Plasma. Existing Plasma user settings and saved layouts take precedence over the supplied defaults. Plasma X11 is experimental on this release. [Kubuntu session support](https://kubuntu.org/news/kubuntu-26-04-release-notes/)
 
-With these dotfiles the Plasma profile pins the [Ubuntu VS Code desktop client](vscode.md#ubuntu-desktop-client) to the panel alongside Kitty and Kate. The panel shows a 24-hour clock, notifications and the keyboard indicator. Clipboard history is visible in the tray. Click CPU or RAM to see the busiest processes. The disk popup shows per-process I/O and a Folders tab for on-demand directory sizes. The two virtual desktops are named Code and Review. Kitty and Konsole use JetBrains Mono. In Kate’s Projects tree, a click reuses the preview tab and a middle click keeps the file open. Editing or pinning a file preview keeps it open as well. In the Git panel, open a parent folder and choose a discovered repository. Left-click a changed file to reuse the diff preview in the current split. Middle-click to keep a diff open while browsing others. Refreshing after a save preserves the selection and scroll position in the Git file list. KWin seeds a 65/35 window split when the display has the default unused tiles. Hold **Shift** while dragging a window to place it in a custom tile. A host running VS Code can still connect to the VM using Remote SSH and its separate server settings.
+#### Using the Hollow desktop
+
+| Area | What to expect |
+| --- | --- |
+| Panels | The top bar holds the launcher, Projects folder, minimize-all, resource monitors, tray and 24-hour clock. The bottom dock holds pinned and running apps, including Kitty, Kate and VS Code. |
+| Resource details | Click CPU or RAM for the busiest processes. Click disk for per-process I/O, then open **Folders** to measure directory sizes on demand. Network shows upload and download activity. |
+| Kate | Open a parent folder and choose a discovered repository in the Git panel. Left-click a changed file to reuse the diff preview in the current split. Middle-click to keep a diff open. After a save, Git status preserves the selection and scroll position. In the project tree, editing or pinning a preview also keeps that file open. |
+| Terminal and editor | Kitty and Konsole use JetBrains Mono. Fastfetch shows the Moon Moth in Kitty, ANSI artwork in Konsole, and readings only below 76 columns. Kitty closes without a confirmation prompt. VS Code opened from the menu uses the [Ubuntu desktop settings](vscode.md#ubuntu-desktop-client). |
+| Workspace | The Code and Review desktops use Hollow colors, Papirus Dark icons and the Altgeçit wallpaper. The lock screen uses the same wallpaper. KWin seeds a 65/35 split for an unused default tile layout. Hold **Shift** while dragging to tile a window. The profile shortens animations and disables blur and file indexing. |
+| Shortcuts | **Meta+C** opens Kitty, **Meta+B** Kate, **Meta+E** Dolphin and **Alt+Space** KRunner. The tray includes clipboard history, notifications and the keyboard indicator. |
+
+#### RDP keyboard and session selection
+
+The role fills in missing Turkish Q support for xrdp releases using INI keyboard maps.
 
 On an Ubuntu 26.04 Workstation with Docker, set `workstation_desktop_xrdp_evdev_enabled: true` to use the pinned upstream development build with evdev keycodes. This corrects AltGr being interpreted as Left Arrow in some Chromium/Electron applications. It keeps the SSH tunnel's loopback RDP endpoint at port 3389. Sign out of the old desktop before its first apply and reconnect after the listener switches. Set it back to `false` and reapply the desktop role to use Ubuntu's packaged listener. [xrdp keyboard mappings](https://github.com/neutrinolabs/xrdp/wiki/Keyboard-mappings)
 

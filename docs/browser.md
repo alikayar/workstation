@@ -9,14 +9,14 @@ The `agent_tools` role installs Chrome for Testing 157.0.8103.38 on x86_64, with
 From the Workstation checkout inside Ubuntu, apply only when provisioning is authorized:
 
 ```sh
-ansible-playbook ansible/site.yml --tags chrome,codex --ask-become-pass
+ansible-playbook ansible/site.yml --tags chrome,codex --ask-become-pass -e workstation_dotfiles_enabled=true
 ```
 
 The `chrome` tag installs Chrome, its libraries and AppArmor policy. The `codex` tag applies the managed Codex configuration, instructions, rules and plugins; it replaces the managed config file. It requires the prepared mise/Node/Python environment. A standalone `codex` tag does not install Chrome. See [Ubuntu setup](getting-started.md) for runtime and configuration prerequisites.
 
 The Codex template pins `chrome-devtools-mcp@1.12.0`, runs it through `npx`, points it at the managed Chrome executable and uses `--headless --isolated`. Native flags disable MCP usage statistics and CrUX URL lookups. The server uses `default_tools_approval_mode = "approve"` for its tool calls. Task authorization still applies to browser work. Restart Codex after applying configuration. Configured MCP availability is distinct from tools exposed in a current chat; listing a server does not verify that it starts successfully.
 
-`agent_tools_browser_enabled` defaults to true on x86_64 and false on ARM64, which has no managed Chrome for Testing asset. It controls both Chrome provisioning and the MCP's enabled value. Explicitly enabling Chrome on an unsupported architecture fails with an explanation. The Windows component selector sets this value from the `browser` choice; DevTools is configured when Codex is also selected. Omitting a component skips its provisioning and does not uninstall existing software.
+`agent_tools_browser_enabled` defaults to true on x86_64 and false on ARM64, which has no managed Chrome for Testing asset. It controls both Chrome provisioning and the MCP's enabled value. Explicitly enabling Chrome on an unsupported architecture fails with an explanation. The Windows component selector sets this value from the `browser` choice; DevTools is configured when Codex and Ubuntu dotfiles are both selected. Omitting a component skips its provisioning and does not uninstall existing software.
 
 To disable the MCP for a new CLI session:
 

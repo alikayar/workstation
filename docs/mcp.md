@@ -10,7 +10,7 @@ MCP configuration lives in `dotfiles/codex/config.toml` and is installed as `~/.
 ## Apply and inspect
 
 ```sh
-ansible-playbook ansible/site.yml --tags codex --ask-become-pass
+ansible-playbook ansible/site.yml --tags codex --ask-become-pass -e workstation_dotfiles_enabled=true
 codex mcp list
 ```
 

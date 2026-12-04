@@ -23,7 +23,7 @@ Model and reasoning defaults live in the configuration source. Desktop selection
 From the repository root inside Ubuntu:
 
 ```sh
-ansible-playbook ansible/site.yml --tags codex --ask-become-pass
+ansible-playbook ansible/site.yml --tags codex --ask-become-pass -e workstation_dotfiles_enabled=true
 ```
 
 Use `--tags codex_config` for configuration only. The full `codex` tag also manages the CLI bootstrap, global instructions, rules and plugin. Start a new Codex session afterward. Applying configuration does not sign in, verify MCP connectivity or run application checks.
@@ -37,7 +37,7 @@ The role installs the official `drawio@drawio` skill plugin. Its marketplace rev
 To apply only the plugin installation without replacing other Codex settings:
 
 ```sh
-ansible-playbook ansible/site.yml --tags codex_plugins
+ansible-playbook ansible/site.yml --tags codex_plugins -e workstation_dotfiles_enabled=true
 codex plugin list --marketplace drawio --json
 ```
 
@@ -51,7 +51,7 @@ After reviewing and authorizing replacement of the conflicting registration:
 
 ```sh
 codex plugin marketplace remove drawio --json
-ansible-playbook ansible/site.yml --tags codex --ask-become-pass
+ansible-playbook ansible/site.yml --tags codex --ask-become-pass -e workstation_dotfiles_enabled=true
 ```
 
 The full role restores the configured source and revision. Do not delete the plugin cache as a recovery shortcut.

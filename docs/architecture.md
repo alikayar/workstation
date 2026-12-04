@@ -19,6 +19,8 @@ The Windows launcher forwards to its original checkout. Keep that checkout avail
 
 The Windows and Ubuntu menus read [one catalog](../ansible/setup-options.json) for choices, dependencies, base tags and option defaults. Both pass the confirmed scope to the same playbook. The base scope includes prerequisites, security, shell, Git, mise and shared CLI tools. Direct untagged applies use Ansible defaults plus local overrides. `workstation_languages` narrows the selected development runtimes while shared CLI tools remain. Existing components stay installed when omitted. See [scope selection](getting-started.md#choose-the-installation-scope).
 
+The **Ubuntu dotfiles** option starts off. It controls the user profiles for selected tools and the desktop appearance. Desktop packages, session selection and the loopback xrdp listener are managed by the desktop role independently of that option. [Desktop setup](getting-started.md#add-an-ubuntu-desktop)
+
 ### File and configuration owners
 
 | Source | Installed state | Update behavior |
