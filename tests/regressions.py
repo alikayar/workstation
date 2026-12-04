@@ -45,6 +45,7 @@ class Regressions(WorkstationContracts, unittest.TestCase):
         self.calls += 1
         values = {
             'workstation_home': str(self.home),
+            'workstation_dotfiles_enabled': True,
             'workstation_user': pwd.getpwuid(os.getuid()).pw_name,
             'ansible_facts': {'architecture': platform.machine()},
             **(variables or {}),

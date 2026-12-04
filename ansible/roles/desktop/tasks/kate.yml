@@ -17,7 +17,10 @@
     - name: Require the matching Ubuntu plugin or the managed Workstation build
       ansible.builtin.assert:
         that:
-          - desktop_kate_plugin.stat.checksum | default('') in [kate_packaged_plugin_sha256, kate_previous_plugin_sha256, kate_preview_tabs_plugin_sha256, kate_workstation_plugin_sha256]
+          - >-
+            desktop_kate_plugin.stat.checksum | default('') in
+            [kate_packaged_plugin_sha256, kate_previous_plugin_sha256,
+             kate_preview_tabs_plugin_sha256, kate_workstation_plugin_sha256]
         fail_msg: >-
           The installed Kate project plugin differs from the supported Ubuntu
           26.04 amd64 build. Review the package version or local customization

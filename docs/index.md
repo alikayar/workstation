@@ -9,6 +9,7 @@ Workstation prepares an Ubuntu development environment and, optionally, a Window
 | Existing Ubuntu VM | [Prepare SSH](host.md#prepare-access-to-ubuntu), then [install prerequisites and choose the setup scope](getting-started.md) inside the VM | Ansible finishes and a new SSH session uses the intended user and shell |
 | Windows 11 Pro, no VM yet | [Install wvm](windows.md#the-wvm-command), then [create Ubuntu](hyperv.md#create-a-vm) | Account setup completes, the host SSH alias works, and the selected development setup finishes |
 | WSL 2 | Read [WSL prerequisites](getting-started.md#wsl-2), then choose native Docker or Desktop integration | The selected roles finish inside the intended distribution |
+| Ubuntu desktop over RDP | [Install Cinnamon or Plasma and open the SSH tunnel](getting-started.md#add-an-ubuntu-desktop) | The Xorg login opens the selected X11 session |
 | Configured workstation | [Connect the app and open a VM project](host.md#prepare-the-vm-and-connect-the-app) | The selected project path and command execution are inside Ubuntu |
 | Existing checkout needing an update | [Review and apply the changed scope](maintenance.md#update-an-existing-workstation) | The intended configuration is applied; separately authorized checks supply verification |
 

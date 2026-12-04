@@ -25,6 +25,12 @@ The base setup includes the Ubuntu shell, Git and shared CLI tools. Choose optio
 
 The default Ubuntu baseline changes SSH and firewall policy. Select Ubuntu dotfiles to apply the personal shell, Git, editor and desktop profiles. The option is off by default. Selecting Codex together with dotfiles applies the full-access Codex profile. Selecting Docker grants root-equivalent authority through its default group. Review [installation scope](docs/getting-started.md#choose-the-installation-scope) and [security boundaries](docs/security.md).
 
+## Ubuntu desktop
+
+On x86_64 Ubuntu 24.04 and 26.04, select **Ubuntu desktop + xrdp** for a Cinnamon X11 session. Ubuntu 26.04 also offers an experimental KDE Plasma X11 session. Both use the same SSH tunnel and RDP login. [Desktop installation and connection](docs/getting-started.md#add-an-ubuntu-desktop)
+
+Select **Ubuntu dotfiles** with Plasma for the Hollow desktop. The top panel shows CPU, memory, disk and network activity. Click CPU or memory to see busy processes, or disk to inspect I/O and folder sizes. The dock opens Kitty, Kate and VS Code. In Kate you can browse several repositories from a parent folder and review changes in a single diff preview. [Plasma setup and shortcuts](docs/getting-started.md#try-plasma-x11-on-ubuntu-2604)
+
 ## License
 
 [MIT](LICENSE). Bundled third-party assets are covered by their [own license notices](THIRD_PARTY_NOTICES.md).

@@ -1,6 +1,6 @@
 # Shell design
 
-The shell layer is intentionally small and explicit. It manages Zsh, the prompt, two Zsh plugins and optional fzf/zoxide initialization; it does not turn the shell configuration into a framework.
+The base setup installs Zsh, its plugins and Starship. Select Ubuntu dotfiles to make Zsh the login shell and install the startup files that activate the prompt, mise shims and navigation bindings.
 
 ## Managed configuration
 

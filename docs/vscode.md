@@ -15,12 +15,12 @@ Setup reuses an existing Stable installation. If absent, it asks before installi
 For Ubuntu remote settings, run from the repository root inside Ubuntu:
 
 ```sh
-ansible-playbook ansible/site.yml --tags vscode
+ansible-playbook ansible/site.yml --tags vscode -e workstation_dotfiles_enabled=true
 ```
 
 ## Ubuntu desktop client
 
-The [Plasma X11 profile](getting-started.md#try-plasma-x11-on-ubuntu-2604) installs the official VS Code desktop client, vscode-icons and Remote SSH. Its Dark Modern profile uses Workstation Hollow colors for the editor, terminal and application chrome. It combines shared defaults with the theme, icon, keyboard and extra terminal profiles in `dotfiles/vscode/desktop-settings.json`. VS Code running on the host uses the VM's separate Remote-SSH server settings when you open a remote project.
+The [Plasma X11 profile](getting-started.md#try-plasma-x11-on-ubuntu-2604) installs the official VS Code desktop client, vscode-icons and Remote SSH. When Ubuntu dotfiles are enabled, its Dark Modern profile uses Workstation Hollow colors for the editor, terminal and application chrome. It combines shared defaults with the theme, icon, keyboard and extra terminal profiles in `dotfiles/vscode/desktop-settings.json`. VS Code running on the host uses the VM's separate Remote-SSH server settings when you open a remote project.
 
 ## Settings ownership and recovery
 

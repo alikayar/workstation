@@ -7,7 +7,7 @@ This inventory shows what each tool contributes and how Workstation provisions i
 | Tool | Purpose | Provisioning | Reference |
 | --- | --- | --- | --- |
 | Ansible (`ansible-playbook`) | Apply the scope selected in the setup menu or passed directly to Ansible. | Prerequisite: `ansible-core`. | [Workstation setup](getting-started.md#apply-the-workstation-configuration) |
-| Codex CLI | Coding agent with managed configuration and rules. | `codex` role: pinned installer and dotfiles. | [Documentation](https://developers.openai.com/codex/cli) |
+| Codex CLI | Coding agent with managed configuration and rules. | `codex` role: pinned installer and optional Ubuntu dotfiles. | [Documentation](https://developers.openai.com/codex/cli) |
 | Graphify (`workstation-graphify`) | Local graph discovery with separate checkout caches and optional Codex semantic docs extraction. | `agent_tools` role: pinned isolated Graphify and mise Python; no application dependencies or upstream skill installation. | [Local workflow](agent-environment.md#repository-knowledge-indexing) |
 
 ## Shell and navigation
@@ -38,7 +38,7 @@ This inventory shows what each tool contributes and how Workstation provisions i
 | --- | --- | --- | --- |
 | Git | Version control with managed identity and defaults. | `git` role: Ubuntu package and `.gitconfig`. | [Documentation](https://git-scm.com/doc) |
 | Dolphin | Browse repositories from the Projects sidebar shortcut, see Git status inside a repository, and open a local folder in Kate or Kitty from its context menu. | Ubuntu Plasma profile, Dolphin Git plugin and KDE service menus. | [Dolphin plugins](https://apps.kde.org/dolphin_plugins/) |
-| Kate | Browse code and open Git diffs with one click. Opening a parent folder discovers repositories beneath visible directories. When several are found, select one above the native Git status list. | Ubuntu 26.04 Plasma profile, with the Workstation project plugin. | [Kate project plugin](https://kate-editor.org/post/2023/2023-02-01-using-kate-git-support/) |
+| Kate | Browse code and open Git diffs with one click. Opening a parent folder discovers repositories beneath visible directories. When several are found, select one above the native Git status list. | Ubuntu 26.04 Plasma with Ubuntu dotfiles selected. Left-click reuses the diff preview and middle-click keeps a diff open. | [Kate project plugin](https://kate-editor.org/post/2023/2023-02-01-using-kate-git-support/) |
 | Git Delta (`delta`) | Readable Git diffs. | Pinned mise tool. | [Documentation](https://dandavison.github.io/delta/) |
 | GitHub CLI (`gh`) | GitHub commands and Git credential helper. | Pinned mise tool. | [Documentation](https://cli.github.com/manual/) |
 | bat | Read source files with syntax highlighting. | Pinned mise tool. | [Repository](https://github.com/sharkdp/bat#usage) |

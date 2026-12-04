@@ -4,7 +4,7 @@ Workstation includes third-party themes, icons and artwork under the terms below
 
 ## Kate project plugin
 
-The Plasma profile ships a modified build of KDE Kate's project plugin from release 25.12.3. Workstation adds nested Git repository discovery and selection, plus preview tabs and middle-click opening in the project tree. The upstream release, patch, build recipe and copyright information are identified in [the plugin directory](ansible/roles/desktop/files/kate/). [Upstream source](https://invent.kde.org/utilities/kate/-/tree/v25.12.3)
+The Plasma profile ships a modified build of KDE Kate's project plugin from release 25.12.3. Workstation adds nested Git repository discovery and selection, plus preview and middle-click behavior in the project tree and Git panel, and selection and scroll preservation when Git status refreshes. The upstream release, patch, build recipe and copyright information are identified in [the plugin directory](ansible/roles/desktop/files/kate/). [Upstream source](https://invent.kde.org/utilities/kate/-/tree/v25.12.3)
 
 ## Catppuccin
 

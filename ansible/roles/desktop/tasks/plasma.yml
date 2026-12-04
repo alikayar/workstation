@@ -75,6 +75,7 @@
       ansible.builtin.file:
         path: "{{ workstation_home }}/.config/kitty"
         state: directory
+        mode: '0700'
 
     - name: Start new Kitty profiles with the managed Hollow settings
       become: false

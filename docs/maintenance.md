@@ -12,9 +12,9 @@ Use this guide when changing the workstation definition or reviewing a dependenc
 
 ### Kate on Plasma
 
-The desktop role installs Ubuntu Kate and replaces its project plugin with the Workstation build for Kate 25.12.3 on Ubuntu 26.04 amd64. APT can replace the plugin during a Kate upgrade. Review a changed package before reapplying the desktop role. Reinstalling the Ubuntu Kate package restores the distribution plugin.
+The desktop role installs Ubuntu Kate. When Ubuntu dotfiles are enabled, it replaces the project plugin with the Workstation build for Kate 25.12.3 on Ubuntu 26.04 amd64. APT can replace the plugin during a Kate upgrade. Review a changed package before reapplying the desktop role. Reinstalling the Ubuntu Kate package restores the distribution plugin.
 
-The patch and build recipe live in `ansible/roles/desktop/files/kate/`. To prepare an update, review the upstream source version and checksum in the Dockerfile, then build from that directory with `docker buildx build --platform linux/amd64 --output type=local,dest=./out .`. Install the reviewed output as `kateprojectplugin.so` in the source directory and update the stock and Workstation SHA-256 values in `tasks/kate.yml`. Before adopting an update, compare the parent-folder and direct-repository Git panels and try switching between sibling repositories.
+The patch and build recipe live in `ansible/roles/desktop/files/kate/`. To prepare an update, review the upstream source version and checksum in the Dockerfile, then build from that directory with `docker buildx build --platform linux/amd64 --output type=local,dest=./out .`. Install the reviewed output as `kateprojectplugin.so` in the source directory and update the stock and Workstation SHA-256 values in `tasks/kate.yml`. Before adopting an update, compare the parent-folder and direct-repository Git panels and try switching between sibling repositories. Check that left-click reuses the diff preview, middle-click keeps it open, and saving a file preserves the Git list selection and scroll position.
 
 ## Dependency update proposals
 
